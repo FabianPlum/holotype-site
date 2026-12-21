@@ -80,7 +80,6 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 /* ---- title page */
 .title { position: relative; overflow: hidden; background: radial-gradient(120% 90% at 62% 46%, var(--paper) 0%, var(--paper) 35%, var(--backdrop) 100%); border-bottom: 1px solid var(--rule); }
 .title .wrap { position: relative; padding-top: clamp(28px, 5vw, 64px); padding-bottom: clamp(26px, 4vw, 48px); }
-.title .kicker { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 0 0 clamp(8px, 1.4vw, 18px); font-family: var(--f-label); font-size: 12.5px; letter-spacing: .04em; color: var(--ink-2); }
 .title h1 { position: relative; z-index: 1; margin: 0; font-family: var(--f-display); font-variation-settings: var(--opsz-xl); font-weight: 700; font-size: clamp(68px, 16.5vw, 236px); line-height: .86; letter-spacing: -.035em; margin-left: -.045em; }
 .title .grid { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: clamp(16px, 3vw, 44px); align-items: start; }
 .title .say { padding-top: clamp(18px, 2.6vw, 34px); position: relative; z-index: 3; }
@@ -98,6 +97,19 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .triad li + li { padding-left: 16px; border-left: 1px solid var(--rule); }
 .triad b { display: block; font-family: var(--f-display); font-variation-settings: var(--opsz-m); font-weight: 500; font-size: clamp(22px, 2.5vw, 32px); line-height: 1.1; letter-spacing: -.01em; }
 .triad span { display: block; margin-top: 4px; font-family: var(--f-label); font-size: 12.5px; color: var(--ink-2); }
+
+/* ---- authors: a quiet band under the title page */
+.authors { background: var(--plate); border-bottom: 1px solid var(--rule); }
+.authors .wrap { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 10fr); gap: 8px clamp(16px, 3vw, 44px); align-items: baseline; padding-top: clamp(16px, 2.2vw, 26px); padding-bottom: clamp(14px, 2vw, 24px); }
+.authors .label { margin: 0; }
+.authors ol { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; }
+.authors .names { gap: 3px 20px; font-weight: 500; font-size: clamp(15.5px, 1.25vw, 17.5px); line-height: 1.45; }
+.authors .names li { white-space: nowrap; }
+.authors sup { font-family: var(--f-label); font-weight: 400; font-size: .68em; line-height: 0; color: var(--ink-2); }
+.authors .names sup { margin-left: 2px; }
+.authors .affils { gap: 1px 20px; margin-top: 10px; font-family: var(--f-label); font-size: 12.5px; line-height: 1.5; color: var(--ink-2); }
+.authors .affils sup { margin-right: 4px; font-size: .8em; }
+.authors .affils li { padding-left: 1.1em; text-indent: -1.1em; }
 
 /* ---- chapters */
 .ch { padding: clamp(44px, 7vw, 96px) 0 clamp(24px, 4vw, 48px); border-bottom: 1px solid var(--rule); }
@@ -303,6 +315,7 @@ footer .mark { font-family: var(--f-display); font-variation-settings: var(--ops
   .title .ant figcaption { right: var(--pad); bottom: 2%; }
   .title .say { padding-top: 4px; }
   .triad { grid-template-columns: 1fr; }
+  .authors .wrap { grid-template-columns: 1fr; }
   .triad li, .triad li + li { padding: 10px 0 8px; border-left: 0; }
   .triad li + li { border-top: 1px solid var(--rule); }
   .two, .tiles { grid-template-columns: 1fr; }

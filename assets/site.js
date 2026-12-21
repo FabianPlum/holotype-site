@@ -243,7 +243,7 @@
       v.replaceChildren(); go.remove();
       const f = document.createElement('iframe');
       f.title = d.querySelector('h3').textContent; f.allow = 'fullscreen';
-      if (d.id === 'demo-scan') { demoFrames.push(f); f.addEventListener('load', () => pushTheme(f)); }   // this page shares the site's look and follows its theme
+      demoFrames.push(f); f.addEventListener('load', () => pushTheme(f));   // all three demo pages have a light and a dark version and follow the site's theme
       f.src = d.dataset.src;
       v.append(f); d.classList.add('live');
       requestAnimationFrame(() => d.scrollIntoView({ block: 'start', behavior: 'smooth' }));
