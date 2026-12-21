@@ -92,11 +92,6 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .title .ant figcaption { position: absolute; right: calc(var(--pad) + 2%); bottom: 4%; text-align: right; }
 .title .ant .nm, .pair .nm { display: block; margin-top: 6px; font-family: var(--f-display); font-variation-settings: var(--opsz-m); font-style: italic; font-size: clamp(19px, 2vw, 27px); line-height: 1.05; }
 .title .ant .what, .pair .what { display: block; margin-top: 3px; font-family: var(--f-label); font-size: 12px; color: var(--ink-2); }
-.triad { list-style: none; margin: clamp(20px, 3vw, 40px) 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); border-top: 1px solid var(--ink); position: relative; z-index: 3; }
-.triad li { padding: 12px 16px 2px 0; }
-.triad li + li { padding-left: 16px; border-left: 1px solid var(--rule); }
-.triad b { display: block; font-family: var(--f-display); font-variation-settings: var(--opsz-m); font-weight: 500; font-size: clamp(22px, 2.5vw, 32px); line-height: 1.1; letter-spacing: -.01em; }
-.triad span { display: block; margin-top: 4px; font-family: var(--f-label); font-size: 12.5px; color: var(--ink-2); }
 
 /* ---- authors: a quiet band under the title page */
 .authors { background: var(--plate); border-bottom: 1px solid var(--rule); }
@@ -314,10 +309,7 @@ footer .mark { font-family: var(--f-display); font-variation-settings: var(--ops
   .title .ant { order: -1; margin: -3vw calc(-1 * var(--pad)) 0; }
   .title .ant figcaption { right: var(--pad); bottom: 2%; }
   .title .say { padding-top: 4px; }
-  .triad { grid-template-columns: 1fr; }
   .authors .wrap { grid-template-columns: 1fr; }
-  .triad li, .triad li + li { padding: 10px 0 8px; border-left: 0; }
-  .triad li + li { border-top: 1px solid var(--rule); }
   .two, .tiles { grid-template-columns: 1fr; }
   .tile + .tile { padding-left: 0; border-left: 0; border-top: 1px solid var(--rule); margin-top: 14px; padding-top: 16px; }
   .pair { grid-template-columns: 1fr; }
