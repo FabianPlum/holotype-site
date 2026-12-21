@@ -1,0 +1,1641 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ant morph parade</title>
+<meta name="claude:search" content="An interactive 3D viewer in which one ant mesh morphs in a loop through 411 worker ants from the AntScan micro-CT collection, or through 116 ant models by the 3D artist tunosemi, each rebuilt from a Holotype ant shape model. Switch between the two data sets and between a standard and a high-resolution mesh, pick an ant from the list, filter by subfamily, drag on the shape map to blend your own ant, and choose a glossy, wireframe or X-ray view. Dark stage with a walking ant, a millimetre scale bar for the scans and links to code, scans and models. Also called an ant morphospace explorer.">
+<link rel="artifact-thumbnail" href="thumb.jpg">
+<script>/* the data set comes from the address: #tunosemi or #tunosemi--<model> shows tunosemi's models, anything else
+   AntScan; the prefix #hi-- (or #hi alone) shows the high-resolution mesh of the same data set. The parts are joined
+   by two hyphens: only a plain name (letters, digits, hyphens) passes between this page and the address of the
+   artifact. The older form with a slash (#tunosemi/<model>, #hi/...) is still read. */
+(function () { var h = location.hash, hi = /^#hi(\/|--|$)/i;
+if (hi.test(h)) { document.documentElement.classList.add('res-hi'); h = '#' + h.replace(hi, ''); }
+if (/^#tunosemi(\/|--|$)/i.test(h)) document.documentElement.classList.add('ds-tunosemi'); })();</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Hanken+Grotesk:wght@400;500;600&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* Layout: a selector rail on the left, a full-bleed 3D stage with readouts laid over it.
+     One dark world by choice (a beamline hutch at night); the accent --hue follows the subfamily of the ant on stage. */
+  --ink:#0c0f15;
+  --ink-2:#11151d;
+  --ink-3:#1a202c;
+  --rule:rgba(226,232,245,.10);
+  --text:#eef1f7;
+  --muted:#99a2b4;
+  --faint:#6b7488;
+  --hue:#338ced;
+  --display:"Instrument Serif","Iowan Old Style","Palatino Linotype",Georgia,serif;
+  --body:"Hanken Grotesk",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"DM Mono",ui-monospace,"SF Mono",Menlo,monospace;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--ink);color:var(--text);font-family:var(--body);font-size:14px;line-height:1.45;overflow:hidden;-webkit-font-smoothing:antialiased}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+a{color:inherit}
+:focus-visible{outline:2px solid var(--text);outline-offset:2px;border-radius:4px}
+i{font-style:italic}
+
+.app{display:grid;grid-template-columns:minmax(272px,336px) minmax(0,1fr);height:100%}
+
+/* ---------- selector rail ---------- */
+.side{display:flex;flex-direction:column;min-height:0;min-width:0;background:var(--ink-2);border-right:1px solid var(--rule)}
+.intro{padding:20px 20px 14px;display:flex;flex-direction:column;gap:8px}
+.eyebrow{font-family:var(--mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+h1{font-family:var(--display);font-weight:400;font-size:36px;line-height:1;margin:0;letter-spacing:-.01em;text-wrap:balance}
+h1 em{font-style:italic}
+.intro p{margin:0;color:var(--muted);max-width:34ch}
+/* two data sets: .ds-a shows only with AntScan, .ds-t only with tunosemi */
+html:not(.ds-tunosemi) .ds-t,html.ds-tunosemi .ds-a{display:none!important}
+.dsw{display:flex;gap:2px;margin-top:6px;padding:3px;background:var(--ink);border:1px solid var(--rule);border-radius:999px}
+.dsw button{flex:1;display:inline-flex;align-items:center;justify-content:center;gap:7px;height:30px;padding:0 10px;border:0;border-radius:999px;background:transparent;color:var(--muted);font-size:13px;white-space:nowrap}
+.dsw button:hover{color:var(--text)}
+.dsw button .n{font-family:var(--mono);font-size:11px;color:var(--faint);font-variant-numeric:tabular-nums}
+.dsw button.on{background:var(--text);color:var(--ink)}
+.dsw button.on .n{color:#4a5263}
+/* two mesh resolutions: .res-s shows only with the standard mesh, .res-h only with the high-resolution one */
+html:not(.res-hi) .res-h,html.res-hi .res-s{display:none!important}
+.rsw{display:flex;align-items:center;gap:2px;padding:3px;background:var(--ink);border:1px solid var(--rule);border-radius:999px}
+.rsw .lab{flex:none;padding:0 6px 0 10px;font-family:var(--mono);font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--faint)}
+.rsw button{flex:1;height:26px;padding:0 10px;border:0;border-radius:999px;background:transparent;color:var(--muted);font-size:12.5px;white-space:nowrap}
+.rsw button:hover{color:var(--text)}
+.rsw button:disabled,.rsw button:disabled:hover{color:var(--faint);opacity:.55;cursor:not-allowed}
+.rsw button.on{background:var(--ink-3);color:var(--text);box-shadow:inset 0 0 0 1px rgba(226,232,245,.35)}
+.find{padding:0 20px 10px;display:flex;flex-direction:column;gap:10px}
+.search{position:relative}
+.search input{width:100%;background:var(--ink);border:1px solid var(--rule);border-radius:8px;padding:9px 12px 9px 34px}
+.search input::placeholder{color:var(--faint)}
+.search svg{position:absolute;left:11px;top:50%;transform:translateY(-50%);opacity:.6}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{display:inline-flex;align-items:center;gap:6px;background:transparent;border:1px solid var(--rule);border-radius:999px;padding:3px 9px 3px 7px;font-size:12px;color:var(--muted)}
+.chip .n{font-family:var(--mono);font-size:11px;color:var(--faint);font-variant-numeric:tabular-nums}
+.chip:hover{color:var(--text);border-color:rgba(226,232,245,.25)}
+.chip.on{color:var(--text);background:var(--ink-3);border-color:rgba(226,232,245,.35)}
+.sw{width:8px;height:8px;border-radius:50%;background:var(--c,#9aa3b5);flex:none}
+.tally{font-family:var(--mono);font-size:11px;color:var(--faint);padding:0 20px 8px;font-variant-numeric:tabular-nums}
+.list{position:relative;flex:1;min-height:0;overflow-y:auto;border-top:1px solid var(--rule);scrollbar-width:thin;scrollbar-color:#2a3242 transparent}
+.grp-h{position:sticky;top:0;z-index:1;display:flex;align-items:center;gap:8px;padding:8px 20px 6px;background:var(--ink-2);font-family:var(--mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);border-bottom:1px solid var(--rule)}
+.grp-h .n{margin-left:auto;color:var(--faint);font-variant-numeric:tabular-nums}
+.row{display:flex;align-items:baseline;gap:10px;width:100%;text-align:left;background:transparent;border:0;border-left:2px solid transparent;padding:5px 20px 5px 18px;color:var(--text)}
+.row .nm{flex:1;min-width:0;font-size:14px;overflow-wrap:anywhere}
+.row .cd{font-family:var(--mono);font-size:10.5px;color:var(--faint);white-space:nowrap}
+.row:hover{background:rgba(226,232,245,.05)}
+.row.on{background:var(--ink-3);border-left-color:var(--c,#9aa3b5)}
+.row.on .cd{color:var(--muted)}
+.none{padding:18px 20px;color:var(--muted)}
+[hidden]{display:none!important}
+.foot{border-top:1px solid var(--rule);padding:12px 20px 14px;display:flex;flex-direction:column;gap:8px;font-size:12.5px;color:var(--muted)}
+.links{display:flex;flex-wrap:wrap;gap:6px 14px}
+.links a{color:var(--text);text-decoration:none;border-bottom:1px solid rgba(226,232,245,.3);padding-bottom:1px}
+.links a:hover{border-bottom-color:var(--text)}
+.terms{display:contents}
+.terms-t{display:none}
+details summary{cursor:pointer;color:var(--text);list-style-position:outside}
+details p{margin:8px 0 0;max-width:44ch}
+
+/* ---------- stage ---------- */
+.stage{position:relative;min-width:0;min-height:0;overflow:hidden;background:var(--ink);
+  background:radial-gradient(120% 90% at 50% 62%,color-mix(in oklab,var(--hue) 26%,var(--ink)) 0%,color-mix(in oklab,var(--hue) 7%,var(--ink)) 46%,var(--ink) 78%)}
+#gl{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+#gl:active{cursor:grabbing}
+.hud{position:absolute;left:24px;top:20px;right:150px;display:flex;flex-direction:column;gap:6px;pointer-events:none}
+.hud .eyebrow{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.hud .sw{background:var(--hue);width:9px;height:9px;box-shadow:0 0 12px var(--hue)}
+.hud .sep{color:var(--faint)}
+h2{font-family:var(--display);font-weight:400;font-size:clamp(30px,4.6vw,62px);line-height:1.02;margin:0;letter-spacing:-.012em;text-wrap:balance;overflow-wrap:anywhere}
+h2 .rm{font-style:normal;font-size:.62em;color:var(--muted);letter-spacing:0}
+.meta{margin:0;color:var(--muted);font-size:13px;max-width:60ch}
+.meta b{font-weight:500;color:var(--text)}
+.what{margin:2px 0 0;display:flex;align-items:center;gap:8px;font-family:var(--mono);font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.what .wd{flex:none;width:7px;height:7px;border-radius:50%;box-shadow:inset 0 0 0 1.5px var(--muted)}
+.what.detail{color:var(--text)}
+.what.detail .wd{background:var(--hue);box-shadow:0 0 10px var(--hue)}
+.meta .mono{font-family:var(--mono);font-size:12px}
+.meta a{pointer-events:auto;color:var(--text);text-decoration:none;border-bottom:1px solid rgba(226,232,245,.3)}
+.meta a:hover{border-bottom-color:var(--text)}
+.swap{animation:swap .42s cubic-bezier(.2,.7,.2,1)}
+@keyframes swap{from{opacity:.25;transform:translateY(7px)}to{opacity:1;transform:none}}
+.corner{position:absolute;right:22px;top:22px;display:flex;flex-direction:column;align-items:flex-end;gap:12px;pointer-events:none}
+.count{font-family:var(--mono);font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.count b{font-weight:500;color:var(--text);font-size:15px}
+.scale{display:flex;flex-direction:column;align-items:flex-end;gap:4px;font-family:var(--mono);font-size:11px;color:var(--muted)}
+.scale .bar{height:5px;border:1px solid var(--text);border-top:0;min-width:8px}
+
+.tools{position:absolute;right:18px;bottom:86px;width:260px;display:flex;flex-direction:column;gap:10px;padding:12px;background:rgba(12,15,21,.72);border:1px solid var(--rule);border-radius:12px;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.tools-h{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-family:var(--mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.tools-h .lit{display:inline-flex;align-items:center;gap:6px;text-transform:none;letter-spacing:0;color:var(--text)}
+.tools-h .lit .sw{background:var(--hue)}
+.map-wrap{position:relative}
+#map{display:block;width:100%;height:176px;border-radius:8px;background:rgba(226,232,245,.035);touch-action:none;cursor:crosshair}
+.tip{position:absolute;z-index:3;pointer-events:none;background:#000;border:1px solid var(--rule);border-radius:6px;padding:4px 8px;font-size:12px;white-space:nowrap;transform:translate(-50%,-130%)}
+.hint{margin:0;font-size:11.5px;color:var(--faint)}
+.sl{display:grid;grid-template-columns:76px 1fr 46px;align-items:center;gap:8px;font-size:12px;color:var(--muted)}
+.sl output{font-family:var(--mono);font-size:11px;text-align:right;color:var(--text);font-variant-numeric:tabular-nums}
+input[type=range]{-webkit-appearance:none;appearance:none;height:16px;background:transparent;width:100%;margin:0}
+input[type=range]::-webkit-slider-runnable-track{height:2px;background:rgba(226,232,245,.25);border-radius:2px}
+input[type=range]::-moz-range-track{height:2px;background:rgba(226,232,245,.25);border-radius:2px}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;border-radius:50%;background:var(--text);margin-top:-6px;border:0}
+input[type=range]::-moz-range-thumb{width:14px;height:14px;border-radius:50%;background:var(--text);border:0}
+
+.dock{position:absolute;left:0;right:0;bottom:14px;display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px 14px;padding:0 16px;pointer-events:none}
+.dock>*{pointer-events:auto}
+.pill{display:flex;align-items:center;gap:2px;padding:4px;background:rgba(12,15,21,.72);border:1px solid var(--rule);border-radius:999px;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.ic{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;border:0;background:transparent;color:var(--muted)}
+.ic:hover{color:var(--text);background:rgba(226,232,245,.08)}
+.ic.play{width:42px;height:42px;background:var(--text);color:var(--ink);margin:0 4px}
+.ic.play:hover{background:#fff;color:#000}
+.txt{height:34px;min-width:44px;padding:0 10px;border-radius:999px;border:0;background:transparent;color:var(--muted);font-family:var(--mono);font-size:12px}
+.txt:hover{color:var(--text);background:rgba(226,232,245,.08)}
+.seg button,.tog{height:34px;padding:0 14px;border-radius:999px;border:0;background:transparent;color:var(--muted);font-size:13px;white-space:nowrap}
+.seg button:hover,.tog:hover{color:var(--text)}
+.seg button.on{background:var(--text);color:var(--ink)}
+.tog{display:inline-flex;align-items:center;gap:7px}
+.tog::before{content:"";width:8px;height:8px;border-radius:50%;border:1.5px solid currentColor}
+.tog.on{color:var(--text)}
+.tog.on::before{background:var(--hue);border-color:var(--hue);box-shadow:0 0 8px var(--hue)}
+.only-narrow,.short{display:none}
+.track{position:absolute;left:0;right:0;bottom:0;height:14px;cursor:ew-resize;touch-action:none}
+.track::before{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;background:rgba(226,232,245,.10)}
+.fill{position:absolute;left:0;bottom:0;height:3px;width:0;background:var(--hue);box-shadow:0 0 10px var(--hue)}
+.veil{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:24px;color:var(--muted);font-family:var(--mono);font-size:12px;letter-spacing:.06em;pointer-events:none}
+.veil.err{color:var(--text);pointer-events:auto;font-family:var(--body);font-size:14px;letter-spacing:0}
+
+@media (max-width:1040px){
+  .only-narrow{display:inline-flex}
+  .tools{display:none;top:16px;bottom:auto;right:12px;width:min(260px,calc(100% - 24px))}
+  .tools.open{display:flex;z-index:4}
+  .tools .hint{display:none}
+  #map{height:150px}
+}
+@media (max-width:820px){
+  .app{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,57%) minmax(0,43%)}
+  .stage{order:-1}
+  .side{border-right:0;border-top:1px solid var(--rule)}
+  .intro{padding:10px 16px 6px}
+  .intro .eyebrow,.intro p,.foot details,.tally,.long{display:none}
+  .short{display:inline}
+  h1{font-size:22px}
+  .find{padding:0 0 8px;gap:8px}
+  .search{margin:0 16px}
+  .intro{flex-direction:row;align-items:center;justify-content:space-between;gap:10px}
+  .dsw{margin:0;flex:none}
+  .dsw .n{display:none}
+  .dsw button{height:28px;padding:0 11px;font-size:12.5px}
+  .intro{flex-wrap:wrap;row-gap:6px}
+  .rsw{flex:1 0 100%}
+  .rsw button{height:24px;font-size:12px}
+  .chips{flex-wrap:nowrap;overflow-x:auto;padding:0 16px;scrollbar-width:none}
+  .chips::-webkit-scrollbar{display:none}
+  .chip{flex:none}
+  .grp-h{padding:7px 16px 5px}
+  .row{padding:6px 16px 6px 14px}
+  .foot{flex-direction:row;flex-wrap:wrap;gap:4px 12px;font-size:11.5px;padding:7px 16px 8px}
+  /* phones: credits and terms are folded away until asked for, so that the list keeps its room */
+  .links{flex:1 0 100%;align-items:center}
+  .terms-t{display:inline-flex;align-items:center;gap:6px;margin:-6px 0 -6px auto;padding:6px 0 6px 12px;border:0;background:none;color:var(--muted);font:inherit;cursor:pointer}
+  .terms-t::after{content:"";width:5px;height:5px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:translateY(-2px) rotate(45deg)}
+  .terms-t[aria-expanded="true"]{color:var(--text)}
+  .terms-t[aria-expanded="true"]::after{transform:translateY(1px) rotate(-135deg)}
+  .terms{display:none}
+  .foot.open .terms{display:contents}
+  .hud{left:16px;top:14px;right:96px}
+  .corner{right:14px;top:14px}
+  .meta{font-size:12px}
+  .dock{gap:6px;padding:0 8px;bottom:12px}
+  .seg button,.tog{padding:0 9px;font-size:12.5px;height:32px}
+  .tog{gap:6px}
+  .ic{width:32px;height:32px}.ic.play{width:38px;height:38px}
+}
+@media (prefers-reduced-motion:reduce){.swap{animation:none}}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="side">
+    <div class="intro">
+      <div class="eyebrow"><span class="ds-a res-s">Holotype / AntScan shape model</span><span class="ds-t res-s">Holotype / tunosemi shape model</span><span class="res-h">Holotype / shape model of <span class="v-nmod">527</span> ants</span></div>
+      <h1>Ant <em>morph</em> parade</h1>
+      <p class="ds-a">411 worker ants of some 310 species in 130 genera, each scanned by AntScan and fitted with the same mesh. Watch one turn into the next, or pick your own.</p>
+      <p class="ds-t">116 ant models from 102 genera, made by the 3D artist tunosemi and fitted with the same mesh. Watch one turn into the next, or pick your own.</p>
+      <div class="dsw" id="dsw" role="group" aria-label="Data set">
+        <button type="button" data-ds="antscan" aria-label="AntScan: 411 scanned ants">AntScan <span class="n" aria-hidden="true">411</span></button>
+        <button type="button" data-ds="tunosemi" aria-label="tunosemi: 116 ant models">tunosemi <span class="n" aria-hidden="true">116</span></button>
+      </div>
+      <div class="rsw" id="rsw" role="group" aria-label="Mesh resolution">
+        <span class="lab" aria-hidden="true">Mesh</span>
+        <button type="button" data-res="std" aria-label="Standard mesh">Standard</button>
+        <button type="button" data-res="hi" aria-label="High-resolution mesh (a larger download)">High resolution</button>
+      </div>
+    </div>
+    <div class="find">
+      <div class="search">
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="7" cy="7" r="4.6"/><path d="M10.6 10.6 14 14"/></svg>
+        <input id="q" type="search" placeholder="Find a genus, species or country" autocomplete="off" spellcheck="false" aria-label="Find an ant">
+      </div>
+      <div class="chips" id="chips" aria-label="Filter by subfamily"></div>
+    </div>
+    <div class="tally" id="tally">Loading the ants</div>
+    <div class="list" id="list" role="listbox" aria-label="Ants in the parade"></div>
+    <div class="foot">
+      <details>
+        <summary>What am I looking at?</summary>
+        <p class="ds-a res-s">Every ant here is the same mesh of 10,235 points. A shape model made with Holotype from 411 registered AntScan workers describes each ant with 25 numbers, and the morph slides between those numbers. Legs or antennae that a scan had lost were filled in from the other side of the body or from the average ant. Sizes come from the scans. The walk, the slightly opened mandibles, the smoothing and the colours are added for show.</p>
+        <p class="ds-a res-h">Every ant here is the same high-resolution mesh of <span class="v-nv"></span> points. The mesh was made from the model of <i>Manica andrannae</i> by the 3D artist tunosemi (<a href="https://sketchfab.com/3d-models/c5b3feb3e4c9499b85291e235caf9d45" target="_blank" rel="noopener">on Sketchfab</a>, CC BY-NC-ND), used with the artist’s written permission for research. One shape model, made with Holotype from <span class="v-nmod">527</span> registered ants (the <span class="v-nsp">411</span> AntScan workers shown here and <span class="v-noth">116</span> ant models by tunosemi), describes each ant with <span class="v-npc">25</span> numbers, the weights of its <span class="v-npc">25</span> principal components, and the morph slides between those numbers. They hold <span class="v-evp">97.6</span>&nbsp;% of the variation in shape among the <span class="v-nmod">527</span> ants: the proportions of head, body, legs and antennae. What only a few species have, such as long spines or heavy sculpture, is largely not in them. <span class="own-only">Switch “Detail” on to add what the registration measured on the ant on stage beyond those <span class="v-npc">25</span> numbers: a correction for every point of the mesh, fetched for one ant at a time. That is closer to the real specimen, but it is not part of the shape model.</span> Legs or antennae that a scan had lost were filled in from the other side of the body or from the average ant. Sizes come from the scans. The walk, the slightly opened mandibles, the smoothing and the colours are added for show.</p>
+        <p class="ds-t res-s">Every ant here is the same mesh of 10,235 points. A shape model made with Holotype from 116 registered models by the 3D artist tunosemi describes each ant with 25 numbers, and the morph slides between those numbers. These are artistic models, not scans: complete by construction, but shaped by the artist. Parts the registration could not follow were filled in from the other side of the body or from the average ant. The models carry no real size, so each was scaled to the same volume and there is no scale bar. Genus names follow AntCat; species names are as the artist titled the models. The walk, the slightly opened mandibles, the smoothing and the colours are added for show.</p>
+        <p class="ds-t res-h">Every ant here is the same high-resolution mesh of <span class="v-nv"></span> points. The mesh was made from the model of <i>Manica andrannae</i> by the 3D artist tunosemi (<a href="https://sketchfab.com/3d-models/c5b3feb3e4c9499b85291e235caf9d45" target="_blank" rel="noopener">on Sketchfab</a>, CC BY-NC-ND), used with the artist’s written permission for research. One shape model, made with Holotype from <span class="v-nmod">527</span> registered ants (the <span class="v-nsp">116</span> models by tunosemi shown here and <span class="v-noth">411</span> workers scanned by AntScan), describes each ant with <span class="v-npc">25</span> numbers, the weights of its <span class="v-npc">25</span> principal components, and the morph slides between those numbers. They hold <span class="v-evp">97.6</span>&nbsp;% of the variation in shape among the <span class="v-nmod">527</span> ants: the proportions of head, body, legs and antennae. What only a few species have, such as long spines or heavy sculpture, is largely not in them. <span class="own-only">Switch “Detail” on to add what the registration measured on the model on stage beyond those <span class="v-npc">25</span> numbers: a correction for every point of the mesh, fetched for one model at a time. That is closer to the real specimen, but it is not part of the shape model.</span> These are artistic models, not scans: complete by construction, but shaped by the artist. Parts the registration could not follow were filled in from the other side of the body or from the average ant. The models carry no real size, so each was scaled to the same volume and there is no scale bar. Genus names follow AntCat; species names are as the artist titled the models. The walk, the slightly opened mandibles, the smoothing and the colours are added for show.</p>
+      </details>
+      <div class="links">
+        <a href="https://github.com/FabianPlum/Holotype">Code<span class="long">: Holotype on GitHub</span></a>
+        <a class="ds-a" href="https://antscan.info/species-list-scans">Scans<span class="long">: AntScan</span></a>
+        <a class="ds-t" href="https://sketchfab.com/tunosemi">Models<span class="long">: tunosemi on Sketchfab</span></a>
+        <button type="button" class="terms-t" id="t-terms" aria-expanded="false" aria-controls="terms">Credits and terms</button>
+      </div>
+      <div class="terms" id="terms">
+      <div class="ds-a">Scans by AntScan and its contributors, CC BY 4.0.</div>
+      <div class="ds-t">Models by tunosemi, CC BY-NC-ND or CC BY-ND, used with the artist’s written permission for research use.<span class="long"> The copyright stays with the artist.</span></div>
+      <div>The common mesh and the shape models shown here are shared for research use only, because the mesh was built partly from tunosemi’s models.</div>
+      </div>
+    </div>
+  </aside>
+
+  <main class="stage" id="stage">
+    <canvas id="gl" aria-label="3D view of the ant. Drag to turn it, scroll or pinch to zoom."></canvas>
+    <div class="veil" id="veil"><span class="ds-a res-s">LOADING 411 ANTS</span><span class="ds-t res-s">LOADING 116 MODELS</span><span class="res-h">LOADING THE HIGH-RESOLUTION MESH</span></div>
+    <div class="hud" id="hud">
+      <div class="eyebrow"><span class="sw"></span><span id="h-sub">&nbsp;</span><span class="sep">/</span><span id="h-tribe">&nbsp;</span></div>
+      <h2 id="h-name">&nbsp;</h2>
+      <p class="meta" id="h-meta">&nbsp;</p>
+      <p class="what res-h" id="h-what" aria-live="polite"><span class="wd"></span><span id="h-what-t">&nbsp;</span></p>
+    </div>
+    <div class="corner">
+      <div class="count"><b id="c-i">000</b> / <span id="c-n">411</span></div>
+      <div class="scale ds-a" aria-hidden="true"><div class="bar" id="sb"></div><span id="sb-l">1 mm</span></div>
+    </div>
+
+    <div class="tools" id="tools">
+      <div class="tools-h"><span>Shape map</span><span class="lit"><span class="sw"></span><span id="m-lit">&nbsp;</span></span></div>
+      <div class="map-wrap">
+        <canvas id="map" aria-label="Map of the 411 ants by their first two shape components"></canvas>
+        <div class="tip" id="tip" hidden></div>
+      </div>
+      <p class="hint">Each dot is one ant. Click a dot to pick it, or drag across the map to blend the ants around your pointer.</p>
+      <label class="sl" for="r-smooth"><span>Smoothing</span><input type="range" id="r-smooth" min="0" max="3" step="1" value="1" autocomplete="off"><output id="o-smooth" for="r-smooth">light</output></label>
+      <label class="sl" for="r-ex"><span>Exaggerate</span><input type="range" id="r-ex" min="0" max="200" step="5" value="100"><output id="o-ex" for="r-ex">100 %</output></label>
+    </div>
+
+    <div class="dock">
+      <div class="pill">
+        <button class="ic" id="b-prev" aria-label="Previous ant"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M3 3h1.6v10H3zM13 3v10L5.6 8z"/></svg></button>
+        <button class="ic play" id="b-play" aria-label="Pause the parade"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path id="p-ico" d="M4 3h3v10H4zM9 3h3v10H9z"/></svg></button>
+        <button class="ic" id="b-next" aria-label="Next ant"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M11.4 3H13v10h-1.6zM3 3v10l7.4-5z"/></svg></button>
+        <button class="ic" id="b-rand" aria-label="Jump to a random ant"><svg width="17" height="17" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 4.5h2.6c3.6 0 4.2 7 7.8 7h2.6M12.6 9.5l2 2-2 2M1.5 11.5h2.6c1 0 1.7-.5 2.3-1.3M14.5 4.5h-2.6c-1 0-1.7.5-2.3 1.3M12.6 2.5l2 2-2 2"/></svg></button>
+        <button class="txt" id="b-speed" aria-label="Parade speed">1×</button>
+      </div>
+      <div class="pill seg" id="seg" role="group" aria-label="View">
+        <button data-view="chitin" class="on" aria-pressed="true">Chitin</button>
+        <button data-view="wire" aria-pressed="false">Wire<span class="long">frame</span></button>
+        <button data-view="xray" aria-pressed="false">X-ray</button>
+      </div>
+      <div class="pill">
+        <button class="tog on" id="t-walk" aria-pressed="true">Walk</button>
+        <button class="tog res-h" id="t-own" aria-pressed="false" title="Adds what the registration measured on this specimen beyond the numbers of the shape model. It is not part of the shape model.">Detail</button>
+        <button class="tog ds-a" id="t-size" aria-pressed="false"><span class="long">True size</span><span class="short">Size</span></button>
+        <button class="tog only-narrow" id="t-tools" aria-pressed="false">Map</button>
+      </div>
+    </div>
+    <div class="track" id="track" role="slider" aria-label="Position in the parade" aria-valuemin="1" aria-valuemax="411" aria-valuenow="1" tabindex="0"><div class="fill" id="fill"></div></div>
+  </main>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.147.0/three.min.js"></script>
+<script>
+(async function () {
+'use strict';
+const $ = s => document.querySelector(s);
+const veil = $('#veil');
+function fail(msg) { veil.className = 'veil err'; veil.textContent = msg; }
+if (!window.THREE) { fail('The 3D library did not load. Check your connection and reload the page.'); return; }
+
+/* ------------------------------------------------------------------ data */
+const SUB_COL = { Myrmicinae: '#338ced', Dorylinae: '#e76624', Ponerinae: '#00a888', Formicinae: '#d28e05', Ectatomminae: '#e24d8b', Dolichoderinae: '#0aac23', Amblyoponinae: '#9887ef' };
+const OTHER_COL = '#9aa3b5';
+const colOf = sub => SUB_COL[sub] || OTHER_COL;
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+/* Two data sets, one viewer: both shape models share the template's mesh, joints and skinning, only the mean,
+   the 25 directions and the specimens differ. The data set is read from the address (#tunosemi...) and a switch
+   reloads the page with the other one. */
+/* Two mesh resolutions: the prefix #hi-- (or #hi alone; older links: #hi/) loads the high-resolution model of the same data set from
+   hr/<data set>/; it is stripped before the data set and the ant are read, so every other address works as before. */
+const RESRE = /^#?hi(\/|--|$)/i;
+const stripRes = h => (h || '').replace(RESRE, '');
+const resOf = h => RESRE.test(h || '') ? 'hi' : 'std';
+const RES = resOf(location.hash), HI = RES === 'hi', PRE = HI ? 'hi--' : '';
+/* The resolution switch reloads the page on the ant that is on stage. An address that names an ant opens paused (it
+   is a link to that ant), so the switch adds --play at the end when the parade was playing: the parade then goes on
+   from that ant, and the mark is taken out of the address again. */
+const PLAYRE = /--play$/i, KEEP_PLAYING = PLAYRE.test(location.hash);
+const dsOf = h => /^#?tunosemi(\/|--|$)/i.test(stripRes(h)) ? 'tunosemi' : 'antscan';
+const DSKEY = dsOf(location.hash);
+const DATASETS = {
+  antscan: {
+    files: HI ? ['hr/antscan/model.json', 'hr/antscan/specimens.json'] : ['model.json', 'specimens.json'], noun: 'ants',
+    first: 'Stigmatomma_sp._CASENT0877561',   // where the parade starts: the last of the eight Amblyoponinae that open the list (see the start block)
+    slug: s => (s.genus + '-' + (s.q || '') + '-' + (s.ep || '') + '-' + s.code).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''),
+    hay: s => s.plain + ' ' + s.code + ' ' + s.sub + ' ' + s.tribe + ' ' + s.country,
+    second: s => s.tribe || 'tribe not assigned',
+    meta: s => '<span class="mono">' + esc(s.code) + '</span> · ' + esc(s.country || 'country not recorded') + ' · body length <b>' + fmtMM(s.bl) + '</b><br>Scan contributed to AntScan by ' + esc(s.by),
+    blend: bl => 'A blend of the ants around your pointer, about <b>' + fmtMM(bl) + '</b> long. No scan looks exactly like this.'
+  },
+  tunosemi: {
+    files: HI ? ['hr/tunosemi/model.json', 'hr/tunosemi/specimens.json'] : ['model_tunosemi.json', 'specimens_tunosemi.json'], noun: 'models',
+    slug: s => 'tunosemi--' + (s.genus + '-' + (s.q || '') + '-' + (s.ep || '') + '-' + (s.caste || '') + '-' + s.code).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''),
+    hay: s => s.plain + ' ' + s.code + ' ' + s.sub + ' ' + s.title,
+    second: () => 'model by tunosemi',
+    meta: s => '<span class="mono">' + esc(s.code) + '</span> · “' + esc(s.title) + '” by tunosemi on <a href="' + esc(s.url) + '" target="_blank" rel="noopener">Sketchfab</a> · ' + esc(s.lic),
+    blend: () => 'A blend of the models around your pointer. No model looks exactly like this.'
+  }
+};
+const DS = DATASETS[DSKEY];
+let switching = false;
+function switchTo(ds) {
+  if (ds === DSKEY || switching) return;
+  switching = true; veil.hidden = false; veil.className = 'veil'; veil.textContent = 'LOADING';
+  try { location.replace('#' + PRE + ds); } catch (e) { /* the address is a convenience only */ }
+  location.reload();
+}
+/* the resolution switch keeps the data set and, when the parade shows one, the ant */
+function switchRes(res) {
+  if (res === RES || switching) return;
+  switching = true; veil.hidden = false; veil.className = 'veil'; veil.textContent = 'LOADING';
+  let h = stripRes(location.hash).replace(/^#/, '');
+  try { h = S.mode === 'parade' ? specs[S.idx].slug + (S.playing ? '--play' : '') : (DSKEY === 'tunosemi' ? 'tunosemi' : ''); } catch (e) { /* still loading: keep the address */ }
+  if (!h && DSKEY === 'tunosemi') h = 'tunosemi';
+  try { location.replace('#' + (res === 'hi' ? 'hi' + (h ? '--' + h : '') : h)); } catch (e) { /* the address is a convenience only */ }
+  location.reload();
+}
+document.querySelectorAll('#dsw button').forEach(b => { const on = b.dataset.ds === DSKEY; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+$('#dsw').addEventListener('click', e => { const b = e.target.closest('button'); if (b) switchTo(b.dataset.ds); });
+document.querySelectorAll('#rsw button').forEach(b => { const on = b.dataset.res === RES; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+$('#rsw').addEventListener('click', e => { const b = e.target.closest('button'); if (b && !b.disabled) switchRes(b.dataset.res); });
+/* hr/sets.json lists the data sets that have a high-resolution mesh; the switch is off for the others */
+if (!HI) fetch('hr/sets.json').then(r => r.ok ? r.json() : []).catch(() => []).then(sets => {
+  if (Array.isArray(sets) && sets.includes(DSKEY)) return;
+  const b = document.querySelector('#rsw button[data-res="hi"]');
+  b.disabled = true; b.title = 'The high-resolution mesh of this data set is not ready yet.';
+  b.setAttribute('aria-label', 'High-resolution mesh: not ready yet for this data set');
+});
+$('#q').placeholder = DSKEY === 'tunosemi' ? 'Find a genus, species or subfamily' : 'Find a genus, species or country';
+
+/* High-resolution data: model.json lists its binary parts (base64 .txt files, int16 / uint32 / uint8 arrays cut at
+   whole rows); each part is fetched as a stream (for the progress text), checked for its length and decoded into its
+   array at 'offset'. */
+const B64 = new Uint8Array(256).fill(255);
+{ const a = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'; for (let i = 0; i < 64; i++) B64[a.charCodeAt(i)] = i; B64[61] = 0; }
+function unb64(s, dst, off) {
+  let n = s.length; while (n && (s[n - 1] === 10 || s[n - 1] === 13 || s[n - 1] === 32)) n--;
+  if (n % 4) throw new Error('base64 length');
+  const pad = n && s[n - 1] === 61 ? (s[n - 2] === 61 ? 2 : 1) : 0, len = n / 4 * 3 - pad, full = n - (pad ? 4 : 0);
+  if (off + len > dst.length) throw new Error('base64 part too long');
+  let j = off, bad = 0;
+  for (let i = 0; i < full; i += 4) {
+    const a = B64[s[i]], b = B64[s[i + 1]], c = B64[s[i + 2]], d = B64[s[i + 3]]; bad |= a | b | c | d;
+    dst[j++] = (a << 2) | (b >> 4); dst[j++] = ((b & 15) << 4) | (c >> 2); dst[j++] = ((c & 3) << 6) | d;
+  }
+  if (pad) { const a = B64[s[full]], b = B64[s[full + 1]], c = B64[s[full + 2]]; bad |= a | b | c; dst[j++] = (a << 2) | (b >> 4); if (pad === 1) dst[j++] = ((b & 15) << 4) | (c >> 2); }
+  if (bad & 192) throw new Error('not base64');
+  return len;
+}
+const hiTiming = HI ? { t0: performance.now() } : null;
+async function loadParts(m, base) {
+  const total = m.parts.reduce((s, p) => s + p.bytes, 0); let got = 0, shown = -1;
+  const show = () => { const pc = Math.floor(got / total * 100); if (pc !== shown) { shown = pc; veil.textContent = 'LOADING THE HIGH-RESOLUTION MESH ' + pc + ' %'; } };
+  show();
+  m.buf = {}; for (const k in m.arrays) m.buf[k] = new Uint8Array(m.arrays[k].bytes);
+  await Promise.all(m.parts.map(async p => {
+    const r = await fetch(base + p.file); if (!r.ok) throw new Error(p.file + ' ' + r.status);
+    let txt;
+    if (r.body && r.body.getReader) {
+      const rd = r.body.getReader(), chunks = []; let n = 0;
+      for (;;) { const c = await rd.read(); if (c.done) break; chunks.push(c.value); n += c.value.length; got += c.value.length; show(); }
+      txt = new Uint8Array(n); let o = 0; for (const c of chunks) { txt.set(c, o); o += c.length; }
+    } else { txt = new Uint8Array(await r.arrayBuffer()); got += txt.length; show(); }
+    if (txt.length !== p.bytes) throw new Error(p.file + ' has ' + txt.length + ' bytes, expected ' + p.bytes);
+    if (unb64(txt, m.buf[p.kind], p.offset) !== p.raw) throw new Error(p.file + ' does not decode to ' + p.raw + ' bytes');
+  }));
+}
+function failHi(msg) {
+  const back = stripRes(location.hash).replace(/^#/, '');
+  veil.className = 'veil err';
+  veil.innerHTML = 'The high-resolution data did not load (' + esc(msg) + '). <a href="#' + esc(back) + '" id="v-back">Show the standard mesh</a> or reload the page to try again.';
+  $('#v-back').addEventListener('click', e => { e.preventDefault(); try { location.replace('#' + back); } catch (err) { /* convenience */ } location.reload(); });
+}
+
+let model, specs;
+try {
+  const get = async f => { const r = await fetch(f); if (!r.ok) throw new Error(f + ' ' + r.status); return r.json(); };
+  [model, specs] = await Promise.all(DS.files.map(get));
+  if (HI) { if (model.format !== 'parade-hr-1') throw new Error('unknown data format'); await loadParts(model, model.parts_base || ('hr/' + DSKEY + '/')); hiTiming.loaded = performance.now(); }
+} catch (e) { if (HI) failHi(e.message); else fail('The ant data did not load (' + e.message + '). Reload the page to try again.'); return; }
+
+function b64(s) { const bin = atob(s), n = bin.length, u = new Uint8Array(n); for (let i = 0; i < n; i++) u[i] = bin.charCodeAt(i); return u; }
+const NV = model.n_verts, N3 = NV * 3, K = model.n_pc, NJ = model.joint_names.length;
+/* High resolution with every ant's own surface (model.own, see "own surface" below): each shape vector has OM extra
+   places after its K numbers, the weights of up to OM loaded surfaces; KX is the length of a shape vector. */
+const OWN = HI && model.own && typeof DecompressionStream === 'function' ? { step: model.own.step, files: model.own.files, index: model.own.index } : null;
+const OM = OWN ? 8 : 0, KX = K + OM;
+const meanRaw = new Float32Array(N3), dirsRaw = HI ? null : new Float32Array(K * N3);
+/* high resolution: the directions stay int16 (scaled per component when used); dirsQ */
+const dirsQ = HI ? new Int16Array(model.buf.dirs.buffer) : null;
+if (HI) {
+  const q = new Int16Array(model.buf.mean.buffer), s = model.mean_scale / 32767;
+  for (let i = 0; i < N3; i++) meanRaw[i] = q[i] * s;
+} else {
+  const q = new Int16Array(b64(model.mean_i16).buffer), s = model.mean_scale / 32767;
+  for (let i = 0; i < N3; i++) meanRaw[i] = q[i] * s;
+  const d = new Int16Array(b64(model.dirs_i16).buffer);
+  for (let k = 0; k < K; k++) { const sk = model.dir_scale[k] / 32767, o = k * N3; for (let i = 0; i < N3; i++) dirsRaw[o + i] = d[o + i] * sk; }
+}
+const faces = HI ? (model.arrays.faces.dtype === 'u4' ? new Uint32Array(model.buf.faces.buffer) : new Uint16Array(model.buf.faces.buffer)) : new Uint16Array(b64(model.faces_u16).buffer), NF = faces.length / 3;
+const skinJ = HI ? model.buf.skinj : b64(model.skin_joint_u8);
+const skinW = HI ? null : Float32Array.from(b64(model.skin_weight_u8), v => v / 255);
+const parents = model.joint_parents;
+const J0 = new Float32Array(NJ * 3), Jd = new Float32Array(K * NJ * 3);
+model.joints_mean.forEach((p, j) => J0.set(p, j * 3));
+model.joints_dirs.forEach((jk, k) => jk.forEach((p, j) => Jd.set(p, (k * NJ + j) * 3)));
+const jix = Object.fromEntries(model.joint_names.map((n, i) => [n, i]));
+if (HI) hiTiming.decoded = performance.now();
+
+/* unique edges (wireframe) and vertex neighbours (smoothing); the high-resolution mesh needs 32-bit indices and keys
+   a*NV+b, and builds them only when the wireframe or the smoothing first asks for them */
+let NE = 0, edges = null, nStart = null, nbr = null;
+function buildEdges() {
+  const EK = HI ? NV : 65536, EA = HI ? Uint32Array : Uint16Array;
+  const edgeSet = new Set();
+  for (let f = 0; f < NF; f++) for (let e = 0; e < 3; e++) { const a = faces[f * 3 + e], b = faces[f * 3 + (e + 1) % 3]; edgeSet.add(a < b ? a * EK + b : b * EK + a); }
+  NE = edgeSet.size; edges = new EA(NE * 2); const deg = new Uint16Array(NV);
+  { let i = 0; for (const k of edgeSet) { const a = Math.floor(k / EK), b = k % EK; edges[i++] = a; edges[i++] = b; deg[a]++; deg[b]++; } }
+  nStart = new Uint32Array(NV + 1); for (let v = 0; v < NV; v++) nStart[v + 1] = nStart[v] + deg[v];
+  nbr = new EA(NE * 2);
+  { const fillAt = nStart.slice(0, NV); for (let i = 0; i < NE; i++) { const a = edges[2 * i], b = edges[2 * i + 1]; nbr[fillAt[a]++] = b; nbr[fillAt[b]++] = a; } }
+}
+if (!HI) buildEdges();
+
+/* Smoothing. Both steps are linear, so doing them once on the mean and on the 25 directions smooths every ant.
+   The mean gets a light Taubin pass (no shrinkage). The directions are displacement fields: averaging them over
+   neighbours removes the vertex-to-vertex jitter of the registrations and leaves the large-scale change of shape. */
+let mean = meanRaw, dirs = dirsRaw;
+const SMOOTH_MEAN = [0, 2, 3, 4], SMOOTH_DIRS = [0, 4, 10, 24], SMOOTH_NAMES = ['off', 'light', 'medium', 'strong'];
+function relax(x, passes, fa, fb, tmp) {
+  for (let it = 0; it < passes; it++) {
+    const f = it % 2 === 0 ? fa : fb;
+    for (let v = 0; v < NV; v++) {
+      const s = nStart[v], e = nStart[v + 1], n = e - s, o = v * 3;
+      if (!n) { tmp[o] = x[o]; tmp[o + 1] = x[o + 1]; tmp[o + 2] = x[o + 2]; continue; }
+      let ax = 0, ay = 0, az = 0;
+      for (let i = s; i < e; i++) { const u = nbr[i] * 3; ax += x[u]; ay += x[u + 1]; az += x[u + 2]; }
+      tmp[o] = x[o] + f * (ax / n - x[o]); tmp[o + 1] = x[o + 1] + f * (ay / n - x[o + 1]); tmp[o + 2] = x[o + 2] + f * (az / n - x[o + 2]);
+    }
+    x.set(tmp);
+  }
+}
+/* high resolution: dirsF holds the smoothed directions as float32 (null when smoothing is off: the int16 ones are used) */
+let dirsF = null;
+function setSmoothingHi(level) {
+  if (!level) { mean = meanRaw; dirsF = null; }
+  else {
+    if (!nbr) buildEdges();
+    const tmp = new Float32Array(N3);
+    mean = meanRaw.slice(); relax(mean, SMOOTH_MEAN[level] * 2, 0.5, -0.53, tmp);
+    dirsF = new Float32Array(K * N3);
+    for (let k = 0; k < K; k++) {
+      const sk = model.dir_scale[k] / 32767, o = k * N3, q = dirsQ.subarray(o, o + N3), x = dirsF.subarray(o, o + N3);
+      for (let i = 0; i < N3; i++) x[i] = q[i] * sk;
+      relax(x, SMOOTH_DIRS[level], 0.6, 0.6, tmp);
+    }
+  }
+  hi.level = level; hi.smoothVer++; shapeDirty = true;
+}
+function setSmoothing(level) {
+  if (HI) { setSmoothingHi(level); return; }
+  if (!level) { mean = meanRaw; dirs = dirsRaw; }
+  else {
+    const tmp = new Float32Array(N3);
+    mean = meanRaw.slice(); relax(mean, SMOOTH_MEAN[level] * 2, 0.5, -0.53, tmp);
+    dirs = dirsRaw.slice();
+    for (let k = 0; k < K; k++) relax(dirs.subarray(k * N3, (k + 1) * N3), SMOOTH_DIRS[level], 0.6, 0.6, tmp);
+  }
+  shapeDirty = true;
+}
+
+/* specimens */
+const N = specs.length;
+specs.forEach((s, i) => {
+  s.i = i; s.beta = Float32Array.from(s.b); s.col = new THREE.Color(colOf(s.sub)); s.slug = DS.slug(s);
+  s.html = '<i>' + esc(s.genus) + '</i>' + (s.q ? ' <span class="rm">' + esc(s.q) + '</span>' : '') + (s.ep ? ' <i>' + esc(s.ep) + '</i>' : '') + (s.caste ? ' <span class="rm">' + esc(s.caste) + '</span>' : '');
+  s.plain = s.genus + (s.q ? ' ' + s.q : '') + (s.ep ? ' ' + s.ep : '') + (s.caste ? ' ' + s.caste : '');
+  s.hay = DS.hay(s).toLowerCase();
+});
+$('#map').setAttribute('aria-label', 'Map of the ' + N + ' ' + DS.noun + ' by their first two shape components');
+const UM_MAX = Math.max(...specs.map(s => s.um));
+const fmtMM = um => { const mm = um / 1000; return (mm >= 10 ? mm.toFixed(1) : mm.toFixed(2)) + ' mm'; };
+
+/* high resolution: the two rest shapes the GPU blends (A = from, B = to), their normals, the segment they belong to
+   (raw betas, exaggeration, smoothing version) and the next ant of the parade, computed in slices during the hold */
+const hi = HI ? {
+  restA: new Float32Array(N3), restB: new Float32Array(N3), nrmA: new Float32Array(N3), nrmB: new Float32Array(N3),
+  fromRaw: new Float32Array(KX), toRaw: new Float32Array(KX), curRaw: new Float32Array(KX), m: 1, ex: NaN, smooth: -1, smoothVer: 0, level: 0, valid: false,
+  exFrom: null, exTo: new Float32Array(KX), exM: 1, posed: true, wireIndex: false,
+  pre: { raw: new Float32Array(KX), rest: new Float32Array(N3), nrm: new Float32Array(N3), ex: NaN, smooth: -1, stage: -1, k: 0, f: 0, done: false },
+  stats: { segs: 0, segMsLast: 0, segMsMax: 0, segMsSum: 0, preHits: 0, preJobs: 0, smoothMs: 0, edgesMs: 0 }, timing: hiTiming
+} : null;
+
+/* ------------------------------------------------------------------ scene */
+const stage = $('#stage'), canvas = $('#gl');
+let renderer;
+try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' }); }
+catch (e) { fail('This browser could not start WebGL, which the 3D view needs.'); return; }
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.setClearColor(0x000000, 0);
+renderer.outputEncoding = THREE.sRGBEncoding;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.1;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+const scene = new THREE.Scene();
+const FOV = 28, camera = new THREE.PerspectiveCamera(FOV, 1, 0.05, 60);
+
+/* studio environment: a dark room with soft boxes, baked into a reflection map */
+{
+  const env = new THREE.Scene();
+  env.add(new THREE.Mesh(new THREE.BoxGeometry(12, 12, 12), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.012, 0.014, 0.02), side: THREE.BackSide })));
+  const panel = (w, h, pos, look, r, g, b) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(r, g, b), side: THREE.DoubleSide, toneMapped: false })); m.position.set(...pos); m.lookAt(...look); env.add(m); };
+  panel(7, 5, [0, 5.6, 1], [0, 0, 0], 9, 9.4, 10);          // top soft box
+  panel(2.2, 7, [-5.6, 1.5, 0.5], [0, 0, 0], 5, 6.4, 9);     // cool side strip
+  panel(2.2, 7, [5.6, 1.0, -1.5], [0, 0, 0], 9, 6.2, 3.6);   // warm side strip
+  panel(8, 1.2, [0, 0.6, -5.6], [0, 0.5, 0], 6, 6, 6.5);     // back rim strip
+  panel(5, 2, [0, -1.5, 5.6], [0, 0, 0], 1.2, 1.3, 1.6);     // low front fill
+  const pm = new THREE.PMREMGenerator(renderer);
+  scene.environment = pm.fromScene(env, 0.035).texture;
+  pm.dispose();
+}
+const key = new THREE.DirectionalLight(0xffffff, 0.85);
+key.position.set(2.2, 5.2, 2.6); key.castShadow = true;
+key.shadow.mapSize.set(2048, 2048); key.shadow.bias = -0.0004; key.shadow.normalBias = 0.012; key.shadow.radius = 5;
+Object.assign(key.shadow.camera, { left: -2.4, right: 2.4, top: 2.4, bottom: -2.4, near: 0.5, far: 14 });
+const rim = new THREE.DirectionalLight(0xffffff, 3.2); rim.position.set(-3, 2.2, -4);
+const rim2 = new THREE.DirectionalLight(0xffffff, 0.9); rim2.position.set(4, 1.2, -2.5);
+scene.add(key, rim, rim2, new THREE.HemisphereLight(0xc9d8ff, 0x0b0d14, 0.12));
+
+const geo = new THREE.BufferGeometry();
+const posed = new Float32Array(N3), normals = new Float32Array(N3), rest = new Float32Array(N3);
+const posAttr = new THREE.BufferAttribute(posed, 3), nrmAttr = new THREE.BufferAttribute(normals, 3);
+posAttr.setUsage(THREE.DynamicDrawUsage); nrmAttr.setUsage(THREE.DynamicDrawUsage);
+geo.setAttribute('position', posAttr); geo.setAttribute('normal', nrmAttr);
+geo.setIndex(new THREE.BufferAttribute(faces, 1));
+const wireGeo = new THREE.BufferGeometry();
+wireGeo.setAttribute('position', posAttr); if (!HI) wireGeo.setIndex(new THREE.BufferAttribute(edges, 1));
+
+const matChitin = new THREE.MeshPhysicalMaterial({ color: 0x222222, roughness: 0.3, metalness: 0.38, clearcoat: 1, clearcoatRoughness: 0.12, envMapIntensity: 1.05, iridescence: 0.3, iridescenceIOR: 1.6, iridescenceThicknessRange: [180, 420] });
+const matBody = new THREE.MeshStandardMaterial({ color: 0x06080c, roughness: 0.55, metalness: 0.3, envMapIntensity: 0.55, polygonOffset: true, polygonOffsetFactor: 1.5, polygonOffsetUnits: 2 });
+const matXray = new THREE.ShaderMaterial({
+  uniforms: { uColor: { value: new THREE.Color(1, 1, 1) } },
+  vertexShader: 'varying vec3 vN;varying vec3 vV;void main(){vec4 mv=modelViewMatrix*vec4(position,1.0);vN=normalize(normalMatrix*normal);vV=normalize(-mv.xyz);gl_Position=projectionMatrix*mv;}',
+  fragmentShader: 'uniform vec3 uColor;varying vec3 vN;varying vec3 vV;void main(){float f=1.0-abs(dot(normalize(vN),normalize(vV)));float a=pow(f,1.7)*0.95+0.035;gl_FragColor=vec4(uColor,a);}',
+  transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending
+});
+const matWire = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.92, toneMapped: false });
+
+/* High resolution: the GPU skins (three.js skinning with the page's bone matrices A) and blends between two rest
+   shapes, position (A) and position2 (B), by uMix; the CPU builds a rest shape and its normals only when the target
+   changes (see hiShape). The same blend goes into the shadow pass, the X-ray shader and the wireframe. */
+const uMix = { value: 0 };
+let hiGeo = null, hiWireGeo = null, skeleton = null;
+const injectMix = sh => {
+  sh.uniforms.uMix = uMix;
+  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 position2;\nattribute vec3 normal2;\nuniform float uMix;')
+    .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = normalize(mix(normal, normal2, uMix));')
+    .replace('#include <begin_vertex>', 'vec3 transformed = mix(position, position2, uMix);');
+};
+if (HI) {
+  const dyn = a => { a.setUsage(THREE.DynamicDrawUsage); return a; };
+  hiGeo = new THREE.BufferGeometry();
+  hiGeo.setAttribute('position', dyn(new THREE.BufferAttribute(hi.restA, 3)));
+  hiGeo.setAttribute('position2', dyn(new THREE.BufferAttribute(hi.restB, 3)));
+  hiGeo.setAttribute('normal', dyn(new THREE.BufferAttribute(hi.nrmA, 3)));
+  hiGeo.setAttribute('normal2', dyn(new THREE.BufferAttribute(hi.nrmB, 3)));
+  hiGeo.setAttribute('skinIndex', new THREE.BufferAttribute(skinJ, 4));
+  hiGeo.setAttribute('skinWeight', new THREE.BufferAttribute(model.buf.skinw, 4, true));
+  hiGeo.setIndex(new THREE.BufferAttribute(faces, 1));
+  hiWireGeo = new THREE.BufferGeometry();
+  for (const n of ['position', 'position2', 'normal', 'normal2', 'skinIndex', 'skinWeight']) hiWireGeo.setAttribute(n, hiGeo.getAttribute(n));
+  const bones = []; for (let j = 0; j < NJ; j++) bones.push(new THREE.Bone());
+  skeleton = new THREE.Skeleton(bones);
+  skeleton.update = function () {   // bone matrix j = the page's A (3x4 row-major) as a column-major 4x4
+    const m = this.boneMatrices;
+    for (let j = 0; j < NJ; j++) {
+      const a = j * 12, o = j * 16;
+      m[o] = A[a]; m[o + 1] = A[a + 3]; m[o + 2] = A[a + 6]; m[o + 3] = 0;
+      m[o + 4] = A[a + 1]; m[o + 5] = A[a + 4]; m[o + 6] = A[a + 7]; m[o + 7] = 0;
+      m[o + 8] = A[a + 2]; m[o + 9] = A[a + 5]; m[o + 10] = A[a + 8]; m[o + 11] = 0;
+      m[o + 12] = A[a + 9]; m[o + 13] = A[a + 10]; m[o + 14] = A[a + 11]; m[o + 15] = 1;
+    }
+    if (this.boneTexture) this.boneTexture.needsUpdate = true;
+  };
+  for (const m of [matChitin, matBody, matWire]) m.onBeforeCompile = injectMix;
+  matXray.uniforms.uMix = uMix;
+  matXray.vertexShader = '#include <common>\n#include <skinning_pars_vertex>\nattribute vec3 position2;attribute vec3 normal2;uniform float uMix;varying vec3 vN;varying vec3 vV;\n' +
+    'void main(){vec3 objectNormal=normalize(mix(normal,normal2,uMix));\n#include <skinbase_vertex>\n#include <skinnormal_vertex>\nvec3 transformed=mix(position,position2,uMix);\n#include <skinning_vertex>\n' +
+    'vec4 mv=modelViewMatrix*vec4(transformed,1.0);vN=normalize(normalMatrix*objectNormal);vV=normalize(-mv.xyz);gl_Position=projectionMatrix*mv;}';
+}
+function hiMesh() {
+  const m = new THREE.SkinnedMesh(hiGeo, matChitin); m.bindMode = 'detached'; m.bind(skeleton, new THREE.Matrix4());
+  m.customDepthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }); m.customDepthMaterial.onBeforeCompile = injectMix;
+  return m;
+}
+function hiWire() {   // line segments skinned like the mesh: three.js skins any object that says isSkinnedMesh
+  const w = new THREE.LineSegments(hiWireGeo, matWire);
+  Object.assign(w, { isSkinnedMesh: true, skeleton, bindMode: 'detached', bindMatrix: new THREE.Matrix4(), bindMatrixInverse: new THREE.Matrix4() });
+  return w;
+}
+
+const ant = new THREE.Group(); ant.rotation.x = -Math.PI / 2;   // model z up -> scene y up
+const mesh = HI ? hiMesh() : new THREE.Mesh(geo, matChitin); mesh.castShadow = true; mesh.frustumCulled = false;
+const wire = HI ? hiWire() : new THREE.LineSegments(wireGeo, matWire); wire.frustumCulled = false; wire.visible = false;
+ant.add(mesh, wire); scene.add(ant);
+
+const floorMat = new THREE.ShaderMaterial({
+  uniforms: { uColor: { value: new THREE.Color(1, 1, 1) }, uOff: { value: 0 } },
+  vertexShader: 'varying vec2 vP;void main(){vec4 w=modelMatrix*vec4(position,1.0);vP=w.xz;gl_Position=projectionMatrix*viewMatrix*w;}',
+  fragmentShader: 'uniform vec3 uColor;uniform float uOff;varying vec2 vP;void main(){float r=length(vP);vec2 c=fract(vec2(vP.x+uOff,vP.y)/0.17)-0.5;float d=length(c);float dotm=1.0-smoothstep(0.028,0.06,d);float fade=smoothstep(3.0,0.4,r);gl_FragColor=vec4(uColor,dotm*fade*0.42);}',
+  transparent: true, depthWrite: false
+});
+const floor = new THREE.Mesh(new THREE.CircleGeometry(3.2, 48), floorMat); floor.rotation.x = -Math.PI / 2; floor.position.y = -0.002;
+const shadowMat = new THREE.ShadowMaterial({ opacity: 0.5 });
+const shadow = new THREE.Mesh(new THREE.PlaneGeometry(9, 9), shadowMat); shadow.rotation.x = -Math.PI / 2; shadow.position.y = -0.001; shadow.receiveShadow = true;
+scene.add(floor, shadow);
+
+/* ------------------------------------------------------------------ state */
+const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const S = {
+  cur: new Float32Array(KX), from: new Float32Array(KX), to: new Float32Array(KX), own: false,   /* Detail starts off: the shape model alone */
+  colCur: new THREE.Color(), colFrom: new THREE.Color(), colTo: new THREE.Color(),
+  umCur: 1, umFrom: 1, umTo: 1,
+  t: 1, dur: 0.85, morphing: false, hold: 0,
+  mode: 'parade', idx: 0, playing: !reduce, speed: 1,
+  view: 'chitin', walk: !reduce, walkAmt: reduce ? 0 : 1, phase: 0, trueSize: false, scale: 1, ex: 1,
+  order: specs.map(s => s.i), sub: null, query: '',
+  theta: 0.65, phi: 0.42, zoom: 1, spin: !reduce, lastTouch: -1e9, floorZ: -0.28,
+  gen: 0, freeze: null, cpuLast: 0, vWalk: 0.5   // gen counts morphs (high resolution); freeze = [time, phase] pins the pose (probes only)
+};
+let shapeDirty = true, mapDirty = true;
+const HOLD = 1.0, MORPH = 0.85;
+const ease = t => t * t * t * (t * (t * 6 - 15) + 10);
+
+/* ------------------------------------------------------------------ shape, pose, normals */
+const beta = new Float32Array(K), J = new Float32Array(NJ * 3);
+function buildRest() {
+  rest.set(mean);
+  for (let k = 0; k < K; k++) { const b = beta[k]; if (b > -1e-5 && b < 1e-5) continue; const o = k * N3; for (let i = 0; i < N3; i++) rest[i] += b * dirs[o + i]; }
+  J.set(J0);
+  for (let k = 0; k < K; k++) { const b = beta[k], o = k * NJ * 3; for (let i = 0; i < NJ * 3; i++) J[i] += b * Jd[o + i]; }
+  let mz = 1e9; for (let i = 2; i < N3; i += 3) if (rest[i] < mz) mz = rest[i];
+  S.floorZ = mz;
+}
+const Rl = new Float32Array(NJ * 9), Rg = new Float32Array(NJ * 9), Jp = new Float32Array(NJ * 3), A = new Float32Array(NJ * 12);
+const ID = [1, 0, 0, 0, 1, 0, 0, 0, 1];
+function axisAngle(out, o, ax, ay, az, ang) {
+  const c = Math.cos(ang), s = Math.sin(ang), t = 1 - c;
+  out[o] = t * ax * ax + c; out[o + 1] = t * ax * ay - s * az; out[o + 2] = t * ax * az + s * ay;
+  out[o + 3] = t * ax * ay + s * az; out[o + 4] = t * ay * ay + c; out[o + 5] = t * ay * az - s * ax;
+  out[o + 6] = t * ax * az - s * ay; out[o + 7] = t * ay * az + s * ax; out[o + 8] = t * az * az + c;
+}
+function mul3(a, ao, b, bo, out, oo) {
+  for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) out[oo + r * 3 + c] = a[ao + r * 3] * b[bo + c] + a[ao + r * 3 + 1] * b[bo + 3 + c] + a[ao + r * 3 + 2] * b[bo + 6 + c];
+}
+const tmpA = new Float32Array(9), tmpB = new Float32Array(9);
+/* The walk: an alternating tripod with planted feet. During stance (DUTY of the cycle) a foot stays where it is on the
+   floor, so under the body it moves straight back at the speed of the floor; during swing it peels off heel first, comes
+   forward and lands tip first. Each leg is solved backwards from that foot with the joints an ant's leg has: the coxa
+   turns the whole leg about the body's upright axis, and the base of the femur, the knee and the tibia-tarsus joint
+   are hinges that bend in one plane about one fixed axis. In the front and hind legs the joint in the middle of the
+   tarsus is free, and the far half of the tarsus keeps its direction on the floor. A middle leg sweeps sideways like
+   a door: its whole tarsus stays in the plane of the leg, the leg turns on its claws, and it steps about its hip, as
+   far forward as the front leg leaves room (after high-speed film of walking Cataglyphis fortis, side and top view).
+   So the front legs pull, the hind legs push and all of them give way to the body's own small movements. Stride, lift
+   and speed follow the ant's own leg lengths, and everything is measured from its rest pose: amount 0 is that pose
+   exactly. */
+const WALK_HZ = 1.25, DUTY = 0.62;
+const ROOT = parents.findIndex(pj => pj < 0);
+const LEGS = [];
+for (const side of ['r', 'l']) for (const k of [1, 2, 3]) {
+  const n = seg => jix['l_' + k + '_' + seg + '_' + side];
+  LEGS.push({
+    co: n('co'), tr: n('tr'), fe: n('fe'), ti: n('ti'), ta: n('ta'), pt: n('pt'),
+    ph: (((k % 2 === 1) === (side === 'r')) ? 0 : 0.5) + [0.05, 0.025, 0][k - 1],   // two tripods; in each the front foot lands first
+    pref: [-0.12, null, 0.08][k - 1],  // where the step is centred, in strides from the rest position (front legs reach less far forward)
+    fwd: 0.05,                         // a middle leg steps about its hip instead: centred this far ahead of it, in units of the foot's distance out to the side,
+    room: 0.10,                        // as far as that leaves this much room to the front leg, in leg lengths,
+    near: 0.85,                        // or, where the legs are nearer than that anyway, this share of their distance about the rest position
+    claw: k === 2,                     // a middle leg keeps its whole tarsus in the plane of the leg and turns on its claws
+    lift: [0.17, 0.14, 0.13][k - 1],   // how high the tibia-tarsus joint swings, in leg lengths
+    l1: 0, l2: 0, lo: 0, hi: 0, lev: 0, cl: 0, ext: 0, mid: 0, want: 0, f: 1
+  });
+}
+const ANT = [{ a1: jix.an_1_r, a2: jix.an_2_r, a3: jix.an_3_r, sgn: 1, ph: 0 }, { a1: jix.an_1_l, a2: jix.an_2_l, a3: jix.an_3_l, sgn: -1, ph: 2.6 }];
+/* the smallest distance between two straight segments: p0-p1 in a and q0-q1 in b (offsets into flat xyz arrays) */
+function segDist(a, p0, p1, b, q0, q1) {
+  const ux = a[p1] - a[p0], uy = a[p1 + 1] - a[p0 + 1], uz = a[p1 + 2] - a[p0 + 2], vx = b[q1] - b[q0], vy = b[q1 + 1] - b[q0 + 1], vz = b[q1 + 2] - b[q0 + 2];
+  const wx = a[p0] - b[q0], wy = a[p0 + 1] - b[q0 + 1], wz = a[p0 + 2] - b[q0 + 2];
+  const A = ux * ux + uy * uy + uz * uz, E = vx * vx + vy * vy + vz * vz, F = vx * wx + vy * wy + vz * wz, C = ux * wx + uy * wy + uz * wz, B = ux * vx + uy * vy + uz * vz, den = A * E - B * B;
+  let s = den > 1e-12 ? Math.max(0, Math.min(1, (B * F - C * E) / den)) : 0, t = E > 1e-12 ? (B * s + F) / E : 0;
+  if (t < 0) { t = 0; s = A > 1e-12 ? Math.max(0, Math.min(1, -C / A)) : 0; } else if (t > 1) { t = 1; s = A > 1e-12 ? Math.max(0, Math.min(1, (B - C) / A)) : 0; }
+  return Math.hypot(wx + s * ux - t * vx, wy + s * uy - t * vy, wz + s * uz - t * vz);
+}
+const LP = new Float32Array(15), LQ = new Float32Array(15);   // a solved leg's joints: femur base, knee, tibia-tarsus joint, mid-tarsus joint, claws
+const GSET = new Uint8Array(NJ);   // 1: the leg solver gave this joint its rotation in the model's frame
+const rootP = new Float32Array(3), m3a = new Float32Array(9), m3b = new Float32Array(9), m3c = new Float32Array(9);
+function setPose(time, amt) {
+  if (S.freeze) { time = S.freeze[0]; S.phase = S.freeze[1]; }
+  for (let j = 0; j < NJ; j++) Rl.set(ID, j * 9);
+  GSET.fill(0);
+  const p = S.phase, cyc = p / (2 * Math.PI), r3 = ROOT * 3, R = Rl, ro = ROOT * 9;
+  /* the ant's own measures: leg lengths, the lowest foot, and how far each foot can travel along the body */
+  let Lm = 0, zmin = 1e9;
+  for (const L of LEGS) {
+    const tr = L.tr * 3, fe = L.fe * 3, ti = L.ti * 3;
+    L.l1 = Math.hypot(J[fe] - J[tr], J[fe + 1] - J[tr + 1], J[fe + 2] - J[tr + 2]);
+    L.l2 = Math.hypot(J[ti] - J[fe], J[ti + 1] - J[fe + 1], J[ti + 2] - J[fe + 2]);
+    Lm += (L.l1 + L.l2) / 6; if (J[L.pt * 3 + 2] < zmin) zmin = J[L.pt * 3 + 2];
+  }
+  let Sb = 0.56 * Lm;   // the stride: how far a planted foot travels under the body
+  for (const L of LEGS) {
+    const tr = L.tr * 3, ti = L.ti * 3;
+    L.lev = Math.min(J[L.pt * 3 + 2] - zmin, 0.25 * Lm);   // lower each foot to the lowest one, so that all six stand on the floor
+    const reach = 0.97 * (L.l1 + L.l2), dy = J[ti + 1] - J[tr + 1], dz = J[ti + 2] - L.lev - J[tr + 2];
+    const X = Math.sqrt(Math.max(1e-6, reach * reach - dy * dy - dz * dz)), dx0 = J[ti] - J[tr];
+    L.lo = -X - dx0; L.hi = X - dx0;
+    Sb = Math.min(Sb, 0.9 * (L.hi - L.lo));   // no leg is asked for a longer step than it can make
+  }
+  S.vWalk = Sb * WALK_HZ / DUTY;   // the speed of the floor that goes with this stride
+  /* the body: it turns, rolls and nods a little about the middle of the thorax, and rises twice per cycle */
+  const yaw = 0.020 * Math.sin(p + 0.6) * amt, roll = 0.016 * Math.sin(p + 2.0) * amt, pitch = 0.007 * Math.sin(2 * p + 0.9) * amt;
+  axisAngle(m3a, 0, 0, 0, 1, yaw); axisAngle(m3b, 0, 0, 1, 0, pitch); mul3(m3a, 0, m3b, 0, m3c, 0);
+  axisAngle(m3a, 0, 1, 0, 0, roll); mul3(m3c, 0, m3a, 0, R, ro);
+  {
+    const cA = jix.l_2_co_r * 3, cB = jix.l_2_co_l * 3;
+    const px = (J[cA] + J[cB]) / 2, py = (J[cA + 1] + J[cB + 1]) / 2, pz = (J[cA + 2] + J[cB + 2]) / 2;
+    const qx = J[r3] - px, qy = J[r3 + 1] - py, qz = J[r3 + 2] - pz;
+    rootP[0] = px + R[ro] * qx + R[ro + 1] * qy + R[ro + 2] * qz;
+    rootP[1] = py + R[ro + 3] * qx + R[ro + 4] * qy + R[ro + 5] * qz + 0.015 * Lm * Math.sin(p + 1.1) * amt;
+    rootP[2] = pz + R[ro + 6] * qx + R[ro + 7] * qy + R[ro + 8] * qz + 0.012 * Lm * Math.sin(2 * p + 2.4) * amt;
+  }
+  /* One leg, solved backwards from its foot. dx, dyo, za and zt say where the foot is: how far along the body and out to
+     the side the tibia-tarsus joint has gone from its rest position, and how high the joint and the tip are off the
+     floor; am is the amount of the walk. The body's turn and place come as Rr (from rb) and Pr (from pb). Leaves the
+     leg's joints, from the base of the femur to the claws, in LP. */
+  const solve = (L, dx, dyo, za, zt, am, Rr, rb, Pr, pb) => {
+    const co = L.co * 3, tr = L.tr * 3, fe = L.fe * 3, ti = L.ti * 3, pt = L.pt * 3, l1 = L.l1, l2 = L.l2;
+    const outw = J[ti + 1] >= J[co + 1] ? 1 : -1;
+    const ax = J[ti] + dx * am, ay = J[ti + 1] + outw * dyo * am, az = J[ti + 2] + (za - L.lev) * am;
+    /* the hip */
+    const hx = J[co] - J[r3], hy = J[co + 1] - J[r3 + 1], hz = J[co + 2] - J[r3 + 2];
+    const Hx = Pr[pb] + Rr[rb] * hx + Rr[rb + 1] * hy + Rr[rb + 2] * hz, Hy = Pr[pb + 1] + Rr[rb + 3] * hx + Rr[rb + 4] * hy + Rr[rb + 5] * hz, Hz = Pr[pb + 2] + Rr[rb + 6] * hx + Rr[rb + 7] * hy + Rr[rb + 8] * hz;
+    const gco = L.co * 9, gtr = L.tr * 9, gfe = L.fe * 9, gti = L.ti * 9, gta = L.ta * 9, ta3 = L.ta * 3;
+    /* The base of the femur, the knee and the tibia-tarsus joint are hinges, and all three turn about the same axis: the
+       one square to femur and tibia as they lie in the rest pose. So femur, tibia and basitarsus stay in one plane
+       whatever the leg does, and only the coxa can turn that plane. (A leg that is straight in the rest pose has no such
+       axis of its own; it gets the level one that lets the knee go up, and between the two cases the axis changes over
+       smoothly.) */
+    const fx = J[fe] - J[tr], fy = J[fe + 1] - J[tr + 1], fz = J[fe + 2] - J[tr + 2];
+    const sx = J[ti] - J[fe], sy = J[ti + 1] - J[fe + 1], sz = J[ti + 2] - J[fe + 2];
+    const gx = fx + sx, gy = fy + sy, gz = fz + sz, d0 = Math.hypot(gx, gy, gz) || 1e-6, gh = Math.hypot(gx, gy);
+    let nx = fy * sz - fz * sy, ny = fz * sx - fx * sz, nz = fx * sy - fy * sx;
+    const nl = Math.hypot(nx, ny, nz), bend = nl / (l1 * l2 || 1e-9);   // the sine of the knee's bend in the rest pose
+    if (bend < 0.12) {
+      let qx = 1, qy = 0;
+      if (gh > 1e-6 * d0) { qx = -gy / gh; qy = gx / gh; }
+      if (bend > 0.02 && qx * nx + qy * ny < 0) { qx = -qx; qy = -qy; }
+      const wt = Math.max(0, Math.min(1, (bend - 0.04) / 0.08)), ws = wt * wt * (3 - 2 * wt);
+      nx = ws * nx / (nl || 1) + (1 - ws) * qx; ny = ws * ny / (nl || 1) + (1 - ws) * qy; nz = ws * nz / (nl || 1);
+    }
+    { const q = Math.hypot(nx, ny, nz) || 1; nx /= q; ny /= q; nz /= q; }
+    const fn = fx * nx + fy * ny + fz * nz;   // what of the femur lies along the axis: nothing, unless the leg is straight in the rest pose
+    const fpx = fx - fn * nx, fpy = fy - fn * ny, fpz = fz - fn * nz, spx = sx + fn * nx, spy = sy + fn * ny, spz = sz + fn * nz;
+    const p1 = Math.hypot(fpx, fpy, fpz) || 1e-6, p2 = Math.hypot(spx, spy, spz) || 1e-6;
+    /* The tarsus. Its far half, from the joint in its middle to the claws, is the part that stands on the floor; in the
+       air the tarsus tips down about the level axis square to it. The near half, the basitarsus, is one more segment of
+       the leg and hangs on its hinge. A front or hind leg keeps the far half's own direction while it is planted, and the
+       joint in the middle of the tarsus, the flexible one, takes up the difference. A middle leg sweeps sideways like a
+       door, and there the far half hangs on a hinge of the leg's axis too: the whole tarsus stays in the plane of the
+       leg, in line with the tibia as seen from above, and the leg turns on its claws. */
+    const tx = J[pt] - J[ti], ty = J[pt + 1] - J[ti + 1], tl = Math.hypot(tx, ty);
+    let tip = 0;
+    if (tl > 1e-6) {
+      tip = Math.asin(Math.max(-0.85, Math.min(0.85, (za - zt) * am / Math.max(tl, 0.05 * Lm))));
+      axisAngle(Rg, gta, -ty / tl, tx / tl, 0, tip);
+    } else Rg.set(ID, gta);
+    const bsx = J[ta3] - J[ti], bsy = J[ta3 + 1] - J[ti + 1], bsz = J[ta3 + 2] - J[ti + 2];   // the basitarsus in the rest pose
+    const dsx = J[pt] - J[ta3], dsy = J[pt + 1] - J[ta3 + 1], dsz = J[pt + 2] - J[ta3 + 2];   // the far half of the tarsus in the rest pose
+    let mx = ax + Rg[gta] * bsx + Rg[gta + 1] * bsy + Rg[gta + 2] * bsz, my = ay + Rg[gta + 3] * bsx + Rg[gta + 4] * bsy + Rg[gta + 5] * bsz, mz = az + Rg[gta + 6] * bsx + Rg[gta + 7] * bsy + Rg[gta + 8] * bsz;   // where the mid-tarsus joint has to be
+    const c3 = bsx * nx + bsy * ny + bsz * nz;   // how far the mid-tarsus joint stands off the plane of the leg (hardly at all)
+    const c4 = dsx * nx + dsy * ny + dsz * nz;   // and the claws off the mid-tarsus joint
+    /* the point that the coxa has to bring to its place beside the plane: that joint, or for a middle leg the claws */
+    let kx = mx, ky = my, kz = mz, cA = c3, rfx = J[ta3] - J[co], rfy = J[ta3 + 1] - J[co + 1];
+    if (L.claw) {
+      kx += Rg[gta] * dsx + Rg[gta + 1] * dsy + Rg[gta + 2] * dsz; ky += Rg[gta + 3] * dsx + Rg[gta + 4] * dsy + Rg[gta + 5] * dsz; kz += Rg[gta + 6] * dsx + Rg[gta + 7] * dsy + Rg[gta + 8] * dsz;
+      cA += c4; rfx = J[pt] - J[co]; rfy = J[pt + 1] - J[co + 1];
+    }
+    /* the coxa turns about the body's upright axis, and by just as much as brings that point into its place */
+    const ex = J[tr] - J[co], ey = J[tr + 1] - J[co + 1], ez = J[tr + 2] - J[co + 2];
+    const vx = kx - Hx, vy = ky - Hy, vz = kz - Hz;
+    const bx = Rr[rb] * vx + Rr[rb + 3] * vy + Rr[rb + 6] * vz, by = Rr[rb + 1] * vx + Rr[rb + 4] * vy + Rr[rb + 7] * vz, bz = Rr[rb + 2] * vx + Rr[rb + 5] * vy + Rr[rb + 8] * vz;
+    let psi = Math.atan2(by, bx) - Math.atan2(rfy, rfx);   // a first guess: as far as the foot has gone round the hip
+    psi -= 2 * Math.PI * Math.round(psi / (2 * Math.PI));
+    const cP = bx * nx + by * ny, cQ = by * nx - bx * ny, cH = Math.hypot(cP, cQ);
+    L.cl = 0;   // 1: the foot was out of this leg's reach, and the leg came as near as it could
+    if (cH > 1e-9) {
+      const q = (nx * ex + ny * ey + nz * ez + cA - bz * nz) / cH, cB = Math.atan2(cQ, cP), dl = Math.acos(Math.max(-1, Math.min(1, q)));
+      if (q > 1 || q < -1) L.cl = 1;
+      let e1 = cB + dl - psi, e2 = cB - dl - psi;   // two turns do it; the nearer one is the leg's own side
+      e1 -= 2 * Math.PI * Math.round(e1 / (2 * Math.PI)); e2 -= 2 * Math.PI * Math.round(e2 / (2 * Math.PI));
+      psi += Math.abs(e1) <= Math.abs(e2) ? e1 : e2;
+    } else L.cl = 1;
+    axisAngle(m3a, 0, 0, 0, 1, psi); mul3(Rr, rb, m3a, 0, Rg, gco);
+    const Nx = Rg[gco] * nx + Rg[gco + 1] * ny + Rg[gco + 2] * nz, Ny = Rg[gco + 3] * nx + Rg[gco + 4] * ny + Rg[gco + 5] * nz, Nz = Rg[gco + 6] * nx + Rg[gco + 7] * ny + Rg[gco + 8] * nz;
+    const Tx = Hx + Rg[gco] * ex + Rg[gco + 1] * ey + Rg[gco + 2] * ez, Ty = Hy + Rg[gco + 3] * ex + Rg[gco + 4] * ey + Rg[gco + 5] * ez, Tz = Hz + Rg[gco + 6] * ex + Rg[gco + 7] * ey + Rg[gco + 8] * ez;
+    if (L.claw) {   // the far half of the tarsus keeps its slope and tips down on its hinge; the mid-tarsus joint follows from the claws
+      const upd = (nx * (dsy - c4 * ny) - ny * (dsx - c4 * nx)) / (0.25 * (Math.hypot(dsx - c4 * nx, dsy - c4 * ny, dsz - c4 * nz) || 1e-6));
+      axisAngle(m3a, 0, Nx, Ny, Nz, -Math.max(-1, Math.min(1, upd)) * tip); mul3(m3a, 0, Rg, gco, Rg, gta);
+      mx = kx - (Rg[gta] * dsx + Rg[gta + 1] * dsy + Rg[gta + 2] * dsz); my = ky - (Rg[gta + 3] * dsx + Rg[gta + 4] * dsy + Rg[gta + 5] * dsz); mz = kz - (Rg[gta + 6] * dsx + Rg[gta + 7] * dsy + Rg[gta + 8] * dsz);
+    }
+    /* the basitarsus keeps the slope it has in the rest pose, and tips down on its hinge with the rest of the tarsus;
+       the tibia-tarsus joint lies at its upper end */
+    const up = (nx * (bsy - c3 * ny) - ny * (bsx - c3 * nx)) / (0.25 * (Math.hypot(bsx - c3 * nx, bsy - c3 * ny, bsz - c3 * nz) || 1e-6));
+    axisAngle(m3a, 0, Nx, Ny, Nz, -Math.max(-1, Math.min(1, up)) * tip); mul3(m3a, 0, Rg, gco, Rg, gti);
+    const ix = mx - (Rg[gti] * bsx + Rg[gti + 1] * bsy + Rg[gti + 2] * bsz), iy = my - (Rg[gti + 3] * bsx + Rg[gti + 4] * bsy + Rg[gti + 5] * bsz), iz = mz - (Rg[gti + 6] * bsx + Rg[gti + 7] * bsy + Rg[gti + 8] * bsz);
+    /* femur and tibia: in the plane the knee lies where the two lengths meet, on the side where it is in the rest pose */
+    let ux = ix - Tx, uy = iy - Ty, uz = iz - Tz;
+    const un = ux * Nx + uy * Ny + uz * Nz; ux -= un * Nx; uy -= un * Ny; uz -= un * Nz;
+    let d = Math.hypot(ux, uy, uz) || 1e-6; ux /= d; uy /= d; uz /= d;
+    L.ext = d / (p1 + p2);   // how far the leg is stretched: 1 = straight
+    const dc = Math.max(Math.min(d, Math.max(0.985 * (p1 + p2), d0)), Math.abs(p1 - p2) * 1.05 + 1e-4);
+    if (Math.abs(dc - d) > 1e-5 * d0) L.cl = 1;
+    d = dc;
+    const ka = (p1 * p1 - p2 * p2 + d * d) / (2 * d), kh = Math.sqrt(Math.max(0, p1 * p1 - ka * ka));
+    const wx = uy * Nz - uz * Ny, wy = uz * Nx - ux * Nz, wz = ux * Ny - uy * Nx;
+    const Kx = ux * ka + wx * kh, Ky = uy * ka + wy * kh, Kz = uz * ka + wz * kh;   // the knee, measured from the femur's base
+    const Bx = ux * d - Kx, By = uy * d - Ky, Bz = uz * d - Kz;                     // the tibia, from the knee to the joint
+    /* each hinge turns about the axis by the angle that lays its segment along that line */
+    let cx = Rg[gco] * fpx + Rg[gco + 1] * fpy + Rg[gco + 2] * fpz, cy = Rg[gco + 3] * fpx + Rg[gco + 4] * fpy + Rg[gco + 5] * fpz, cz = Rg[gco + 6] * fpx + Rg[gco + 7] * fpy + Rg[gco + 8] * fpz;
+    axisAngle(m3a, 0, Nx, Ny, Nz, Math.atan2(Nx * (cy * Kz - cz * Ky) + Ny * (cz * Kx - cx * Kz) + Nz * (cx * Ky - cy * Kx), cx * Kx + cy * Ky + cz * Kz));
+    mul3(m3a, 0, Rg, gco, Rg, gtr);
+    cx = Rg[gtr] * spx + Rg[gtr + 1] * spy + Rg[gtr + 2] * spz; cy = Rg[gtr + 3] * spx + Rg[gtr + 4] * spy + Rg[gtr + 5] * spz; cz = Rg[gtr + 6] * spx + Rg[gtr + 7] * spy + Rg[gtr + 8] * spz;
+    axisAngle(m3a, 0, Nx, Ny, Nz, Math.atan2(Nx * (cy * Bz - cz * By) + Ny * (cz * Bx - cx * Bz) + Nz * (cx * By - cy * Bx), cx * Bx + cy * By + cz * Bz));
+    mul3(m3a, 0, Rg, gtr, Rg, gfe);
+    GSET[L.co] = GSET[L.tr] = GSET[L.fe] = GSET[L.ti] = GSET[L.ta] = 1;
+    LP[0] = Tx; LP[1] = Ty; LP[2] = Tz; LP[3] = Tx + Kx; LP[4] = Ty + Ky; LP[5] = Tz + Kz; LP[6] = ix; LP[7] = iy; LP[8] = iz; LP[9] = mx; LP[10] = my; LP[11] = mz;
+    LP[12] = mx + Rg[gta] * dsx + Rg[gta + 1] * dsy + Rg[gta + 2] * dsz; LP[13] = my + Rg[gta + 3] * dsx + Rg[gta + 4] * dsy + Rg[gta + 5] * dsz; LP[14] = mz + Rg[gta + 6] * dsx + Rg[gta + 7] * dsy + Rg[gta + 8] * dsz;
+  };
+  if (amt > 0) {
+    /* Where each step is centred. A front or hind leg steps about the rest position of its foot. A middle leg would step
+       about its hip, as a walking ant's does, but the front leg of its side stands in the way: when the middle foot
+       lands, the front foot is at the end of its stance just ahead of it. So the two legs are solved once as they stand
+       at those two ends, without the body's own movements, and the middle step is moved back from the hip towards the
+       rest position, if it has to be, until the legs keep their distance; where they are nearer than that even about the
+       rest position, until they keep most of the distance they have there. Both middle legs then take the same step, the
+       one the tighter side allows: the legs of a scanned ant are not quite the same on both sides, its walk should be. */
+    for (const L of LEGS) {
+      const mg = 0.03 * (L.hi - L.lo), lo = L.lo + 0.5 * Sb + mg, hi = L.hi - 0.5 * Sb - mg;
+      L.mid = Math.max(lo, Math.min(hi, L.pref === null ? 0 : L.pref * Sb));
+      L.want = L.pref === null ? Math.max(lo, Math.min(hi, J[L.co * 3] + L.fwd * Math.abs(J[L.pt * 3 + 1] - J[L.co * 3 + 1]) - J[L.pt * 3])) : L.mid;
+    }
+    for (const o of [0, 3]) {   // LEGS: right 1 2 3, left 1 2 3
+      const F = LEGS[o], M = LEGS[o + 1];
+      M.f = 1;
+      if (!(M.want > M.mid)) continue;
+      solve(F, F.mid - 0.5 * Sb, 0, 0, 0, 1, ID, 0, J, r3); LQ.set(LP);
+      const gap = f => {   // the distance between the two legs with the middle step f of the way from the rest position to the hip
+        solve(M, M.mid + f * (M.want - M.mid) + 0.5 * Sb, 0, 0, 0, 1, ID, 0, J, r3);
+        let d = 1e9;
+        for (let i = 0; i < 12; i += 3) for (let j = 0; j < 12; j += 3) d = Math.min(d, segDist(LP, i, i + 3, LQ, j, j + 3));
+        return d;
+      };
+      const need = Math.min(M.room * Lm, M.near * gap(0));
+      let a = 0, b = 0;   // going forward from the rest position: the first place where the legs come too near
+      for (let i = 1; i <= 8 && b === 0; i++) { if (gap(i / 8) >= need) a = i / 8; else b = i / 8; }
+      if (b === 0) continue;
+      for (let it = 0; it < 11; it++) { const f = 0.5 * (a + b); if (gap(f) >= need) a = f; else b = f; }
+      M.f = a;
+    }
+    { const f = Math.min(LEGS[1].f, LEGS[4].f);
+      for (const q of [1, 4]) LEGS[q].mid += f * (LEGS[q].want - LEGS[q].mid); }
+    for (const L of LEGS) {
+      /* the foot track, as an offset of the tibia-tarsus joint from its rest position */
+      const ph = cyc + L.ph, phi = ph - Math.floor(ph), mid = L.mid;
+      let dx, za = 0, zt = 0, dyo = 0;
+      if (phi < DUTY) dx = mid + Sb * (0.5 - phi / DUTY);
+      else {   // swing: a cubic that leaves and meets the floor at the floor's own speed, so the foot does not scuff
+        const u = (phi - DUTY) / (1 - DUTY), u2 = u * u, u3 = u2 * u, h = L.lift * Lm, w = (u - 0.10) / 0.78;
+        dx = mid + Sb * (-2 * u3 + 3 * u2 - 0.5) - Sb * (1 - DUTY) / DUTY * (2 * u3 - 3 * u2 + u);
+        za = h * Math.pow(Math.sin(Math.PI * Math.pow(u, 0.8)), 1.4);        // the joint rises at once,
+        zt = w > 0 && w < 1 ? 0.85 * h * Math.pow(Math.sin(Math.PI * w), 1.6) : 0;   // the tip leaves later and lands earlier
+        dyo = 0.035 * Lm * Math.sin(Math.PI * u);
+      }
+      solve(L, dx, dyo, za, zt, amt, R, ro, rootP, 0);
+    }
+  }
+  /* antennae: the two sweep out of step, the whip taps faster than the shaft swings */
+  for (const a of ANT) {
+    axisAngle(tmpA, 0, 0, 0, 1, a.sgn * (0.14 * Math.sin(time * 2.2 + a.ph) + 0.05 * Math.sin(time * 3.7 + 2 * a.ph)) * amt);
+    axisAngle(tmpB, 0, 0, 1, 0, (0.10 * Math.sin(time * 2.9 + a.ph * 1.3) + 0.04 * Math.sin(time * 5.3 + a.ph)) * amt);
+    mul3(tmpA, 0, tmpB, 0, Rl, a.a1 * 9);
+    axisAngle(tmpA, 0, 0, 0, 1, a.sgn * 0.13 * Math.sin(time * 2.2 + a.ph + 1.1) * amt);
+    axisAngle(tmpB, 0, 0, 1, 0, 0.10 * Math.sin(time * 4.4 + a.ph * 1.7) * amt);
+    mul3(tmpA, 0, tmpB, 0, Rl, a.a2 * 9);
+    axisAngle(Rl, a.a3 * 9, 0, 1, 0, 0.09 * Math.sin(time * 4.4 + a.ph * 1.7 - 0.9) * amt);
+  }
+  /* the head holds its line against the body's turning and looks about; the waist and gaster follow a little late */
+  axisAngle(tmpA, 0, 0, 0, 1, -0.7 * yaw + (0.05 * Math.sin(time * 0.9) + 0.02 * Math.sin(time * 2.3 + 1)) * amt);
+  axisAngle(tmpB, 0, 0, 1, 0, -0.7 * pitch + 0.025 * Math.sin(time * 0.7 + 2) * amt);
+  mul3(tmpA, 0, tmpB, 0, m3c, 0); axisAngle(tmpA, 0, 1, 0, 0, -0.7 * roll); mul3(m3c, 0, tmpA, 0, Rl, jix.b_h * 9);
+  axisAngle(tmpA, 0, 0, 0, 1, 0.022 * Math.sin(p - 0.9) * amt); axisAngle(tmpB, 0, 0, 1, 0, 0.012 * Math.sin(2 * p + 0.3) * amt);
+  mul3(tmpA, 0, tmpB, 0, Rl, jix.b_a_1 * 9);
+  axisAngle(Rl, jix.b_a_3 * 9, 0, 1, 0, 0.030 * Math.sin(p * 2 - 0.4) * amt);
+  axisAngle(Rl, jix.b_a_4 * 9, 0, 1, 0, 0.014 * Math.sin(p * 2 - 1.0) * amt);
+  /* mandibles: held a little open, and never quite still. They turn in their own plane: about the axis square to the
+     line across their two bases and to the line from the neck to the middle of those bases. */
+  {
+    const mr = jix.ma_r * 3, ml = jix.ma_l * 3, bh = jix.b_h * 3;
+    let fx = (J[mr] + J[ml]) / 2 - J[bh], fy = (J[mr + 1] + J[ml + 1]) / 2 - J[bh + 1], fz = (J[mr + 2] + J[ml + 2]) / 2 - J[bh + 2];
+    let lx = J[ml] - J[mr], ly = J[ml + 1] - J[mr + 1], lz = J[ml + 2] - J[mr + 2];
+    let nx = fy * lz - fz * ly, ny = fz * lx - fx * lz, nz = fx * ly - fy * lx; const nl = Math.hypot(nx, ny, nz);
+    if (nl > 1e-9) {
+      nx /= nl; ny /= nl; nz /= nl;
+      const open = MAND_OPEN + 0.045 * Math.sin(time * 0.83) + 0.025 * Math.sin(time * 2.17 + 1.3), dif = 0.012 * Math.sin(time * 1.31);
+      axisAngle(Rl, jix.ma_r * 9, nx, ny, nz, -(open + dif) * amt);
+      axisAngle(Rl, jix.ma_l * 9, nx, ny, nz, (open - dif) * amt);
+    }
+  }
+  for (let j = 0; j < NJ; j++) {
+    const pj = parents[j], o = j * 9, o3 = j * 3;
+    if (pj < 0) { Rg.set(Rl.subarray(o, o + 9), o); Jp[o3] = rootP[0]; Jp[o3 + 1] = rootP[1]; Jp[o3 + 2] = rootP[2]; }
+    else {
+      const po = pj * 9, p3 = pj * 3;
+      if (!GSET[j]) mul3(Rg, po, Rl, o, Rg, o);
+      const dx = J[o3] - J[p3], dy = J[o3 + 1] - J[p3 + 1], dz = J[o3 + 2] - J[p3 + 2];
+      Jp[o3] = Jp[p3] + Rg[po] * dx + Rg[po + 1] * dy + Rg[po + 2] * dz;
+      Jp[o3 + 1] = Jp[p3 + 1] + Rg[po + 3] * dx + Rg[po + 4] * dy + Rg[po + 5] * dz;
+      Jp[o3 + 2] = Jp[p3 + 2] + Rg[po + 6] * dx + Rg[po + 7] * dy + Rg[po + 8] * dz;
+    }
+    const a = j * 12, x = J[o3], y = J[o3 + 1], z = J[o3 + 2];
+    for (let i = 0; i < 9; i++) A[a + i] = Rg[o + i];
+    A[a + 9] = Jp[o3] - (Rg[o] * x + Rg[o + 1] * y + Rg[o + 2] * z);
+    A[a + 10] = Jp[o3 + 1] - (Rg[o + 3] * x + Rg[o + 4] * y + Rg[o + 5] * z);
+    A[a + 11] = Jp[o3 + 2] - (Rg[o + 6] * x + Rg[o + 7] * y + Rg[o + 8] * z);
+  }
+}
+const MAND_OPEN = 0.15;   // radians each side, on average
+function skin() {
+  for (let v = 0; v < NV; v++) {
+    const o = v * 3, x = rest[o], y = rest[o + 1], z = rest[o + 2], w4 = v * 4;
+    let ox = 0, oy = 0, oz = 0;
+    for (let s = 0; s < 4; s++) {
+      const w = skinW[w4 + s]; if (w === 0) continue;
+      const a = skinJ[w4 + s] * 12;
+      ox += w * (A[a] * x + A[a + 1] * y + A[a + 2] * z + A[a + 9]);
+      oy += w * (A[a + 3] * x + A[a + 4] * y + A[a + 5] * z + A[a + 10]);
+      oz += w * (A[a + 6] * x + A[a + 7] * y + A[a + 8] * z + A[a + 11]);
+    }
+    posed[o] = ox; posed[o + 1] = oy; posed[o + 2] = oz;
+  }
+}
+function computeNormals() {
+  normals.fill(0);
+  for (let f = 0; f < NF; f++) {
+    const a = faces[f * 3] * 3, b = faces[f * 3 + 1] * 3, c = faces[f * 3 + 2] * 3;
+    const ax = posed[a], ay = posed[a + 1], az = posed[a + 2];
+    const e1x = posed[b] - ax, e1y = posed[b + 1] - ay, e1z = posed[b + 2] - az;
+    const e2x = posed[c] - ax, e2y = posed[c + 1] - ay, e2z = posed[c + 2] - az;
+    const nx = e1y * e2z - e1z * e2y, ny = e1z * e2x - e1x * e2z, nz = e1x * e2y - e1y * e2x;
+    normals[a] += nx; normals[a + 1] += ny; normals[a + 2] += nz;
+    normals[b] += nx; normals[b + 1] += ny; normals[b + 2] += nz;
+    normals[c] += nx; normals[c + 1] += ny; normals[c + 2] += nz;
+  }
+  for (let i = 0; i < N3; i += 3) { const l = Math.hypot(normals[i], normals[i + 1], normals[i + 2]) || 1; normals[i] /= l; normals[i + 1] /= l; normals[i + 2] /= l; }
+}
+
+/* ---- own surface (HI with model.own): what the K numbers leave over of every ant's registered surface, in steps of
+   own.step, one zlib stream per ant in the files hr/<data set>/own_NNN.txt. A surface is fetched when its ant is to
+   come on stage (the next of the parade during the hold), decoded, and given one of OM places; the weight of place j
+   is entry K + j of a shape vector, so it morphs, blends and is cached like one more component. */
+const own = OWN ? Object.assign(OWN, {
+  slotId: new Int32Array(OM).fill(-1), slotQ: new Array(OM).fill(null), slotF: new Array(OM).fill(null), slotFVer: new Int32Array(OM).fill(-1),
+  cache: new Map(), jobs: new Map(), bad: new Map(), pending: new Map(), fileBytes: new Map(), low: null, tmp: null, vec: new Float32Array(KX),
+  stats: { fetched: 0, decoded: 0, failed: 0, bytes: 0, msDecode: 0, noSlot: 0, fades: 0, lastError: '' }
+}) : null;
+function ownLow() {   // the lower-numbered neighbours of every vertex (what the coding predicts from), from the faces
+  if (own.low) return own.low;
+  if (!nbr) buildEdges();
+  const st = new Uint32Array(NV + 1);
+  for (let v = 0; v < NV; v++) { let n = 0; for (let i = nStart[v]; i < nStart[v + 1]; i++) if (nbr[i] < v) n++; st[v + 1] = st[v] + n; }
+  const lo = new Uint32Array(st[NV]);
+  for (let v = 0, o = 0; v < NV; v++) for (let i = nStart[v]; i < nStart[v + 1]; i++) if (nbr[i] < v) lo[o++] = nbr[i];
+  return (own.low = { st, lo });
+}
+function ownDecode(z, chk) {   // z: the low bytes, then the high bytes, of the zigzag codes (vertex by vertex, x y z)
+  if (z.length !== 2 * N3) throw new Error('own surface of ' + z.length + ' bytes');
+  const { st, lo } = ownLow(), q = new Int16Array(N3);
+  let s1 = 0, s2 = 0;
+  for (let v = 0; v < NV; v++) {
+    const a = st[v], b = st[v + 1], n = b - a, o = v * 3;
+    let px = 0, py = 0, pz = 0;
+    if (n) {
+      for (let i = a; i < b; i++) { const u = lo[i] * 3; px += q[u]; py += q[u + 1]; pz += q[u + 2]; }
+      const h = n >> 1; px = Math.floor((px + h) / n); py = Math.floor((py + h) / n); pz = Math.floor((pz + h) / n);
+    }
+    for (let c = 0; c < 3; c++) {
+      const zz = z[o + c] | (z[N3 + o + c] << 8), val = ((zz >>> 1) ^ -(zz & 1)) + (c === 0 ? px : c === 1 ? py : pz);
+      q[o + c] = val; s1 += val; s2 += val < 0 ? -val : val;
+    }
+  }
+  if (s1 !== chk[0] || s2 !== chk[1]) throw new Error('own surface: check sums differ');
+  return q;
+}
+function ownFile(f) {   // the bytes of file f (the streams of one or more ants); the last few files are kept
+  if (own.fileBytes.has(f)) return Promise.resolve(own.fileBytes.get(f));
+  if (own.pending.has(f)) return own.pending.get(f);
+  const meta = own.files[f];
+  const job = fetch('hr/' + DSKEY + '/' + meta.file).then(r => { if (!r.ok) throw new Error(meta.file + ' ' + r.status); return r.arrayBuffer(); }).then(ab => {
+    const txt = new Uint8Array(ab); if (txt.length !== meta.bytes) throw new Error(meta.file + ' has ' + txt.length + ' bytes, expected ' + meta.bytes);
+    const raw = new Uint8Array(meta.raw); if (unb64(txt, raw, 0) !== meta.raw) throw new Error(meta.file + ' does not decode to ' + meta.raw + ' bytes');
+    own.stats.fetched++; own.stats.bytes += txt.length;
+    own.fileBytes.set(f, raw); if (own.fileBytes.size > 6) own.fileBytes.delete(own.fileBytes.keys().next().value);
+    own.pending.delete(f); return raw;
+  }).catch(e => { own.pending.delete(f); throw e; });
+  own.pending.set(f, job); return job;
+}
+function ownLoad(i) {   // fetch and decode the surface of ant i, unless it is there, on its way, or failed a moment ago
+  if (!own || own.cache.has(i) || own.jobs.has(i)) return;
+  if (own.bad.has(i) && performance.now() - own.bad.get(i) < 15000) return;
+  const ix = own.index[i];
+  const job = ownFile(ix[0]).then(raw => new Response(new Blob([raw.subarray(ix[1], ix[1] + ix[2])]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer())
+    .then(ab => {
+      const t0 = performance.now(), q = ownDecode(new Uint8Array(ab), [ix[3], ix[4]]);
+      own.stats.msDecode += performance.now() - t0; own.stats.decoded++; own.bad.delete(i);
+      own.cache.set(i, q); if (own.cache.size > 24) own.cache.delete(own.cache.keys().next().value);
+    }).catch(e => { own.stats.failed++; own.stats.lastError = String(e && e.message || e); own.bad.set(i, performance.now()); })
+    .then(() => { own.jobs.delete(i); });
+  own.jobs.set(i, job);
+}
+function ownSlot(i) {   // the place that holds ant i's surface; a loaded surface gets a place no shape in use refers to; -1: none
+  for (let j = 0; j < OM; j++) if (own.slotId[j] === i) return j;
+  const q = own.cache.get(i); if (!q) return -1;
+  const live = [S.cur, S.from, S.to, hi.fromRaw, hi.toRaw, hi.curRaw, hi.exTo, hi.pre.raw]; if (hi.exFrom) live.push(hi.exFrom);
+  for (let j = 0; j < OM; j++) {
+    if (own.slotId[j] >= 0 && !live.every(v => Math.abs(v[K + j]) < 1e-6)) continue;
+    own.slotId[j] = i; own.slotQ[j] = q; own.slotFVer[j] = -1; return j;
+  }
+  own.stats.noSlot++; return -1;
+}
+function ownVec(i, out) {   // the shape vector of ant i: its K numbers and, if switched on and loaded, weight 1 on its own surface
+  out.fill(0); out.set(specs[i].beta);
+  if (S.own) { const j = ownSlot(i); if (j >= 0) out[K + j] = 1; }
+  return out;
+}
+function ownData(j) {   // the steps of place j (Int16) or, with smoothing, its smoothed surface (Float32)
+  if (!hi.level) return own.slotQ[j];
+  if (own.slotFVer[j] !== hi.smoothVer) {
+    const q = own.slotQ[j], x = own.slotF[j] || (own.slotF[j] = new Float32Array(N3)), st = own.step;
+    for (let i = 0; i < N3; i++) x[i] = q[i] * st;
+    relax(x, SMOOTH_DIRS[hi.level], 0.6, 0.6, own.tmp || (own.tmp = new Float32Array(N3)));
+    own.slotFVer[j] = hi.smoothVer;
+  }
+  return own.slotF[j];
+}
+function addOwn(out, j, w) {   // out += w * the surface of place j
+  if ((w > -1e-5 && w < 1e-5) || !own.slotQ[j]) return;
+  const d = ownData(j);
+  if (d instanceof Float32Array) { for (let i = 0; i < N3; i++) out[i] += w * d[i]; }
+  else { const ws = w * own.step; for (let i = 0; i < N3; i++) out[i] += ws * d[i]; }
+}
+function ownFade() {   // the ant on stage is at rest: bring the weights to its own surface (it has just arrived, or was switched on or off)
+  if (S.mode !== 'parade') return false;
+  if (S.own) ownLoad(S.idx);
+  const t = ownVec(S.idx, own.vec); let same = true;
+  for (let k = K; k < KX; k++) if (Math.abs(S.cur[k] - t[k]) > 1e-6) { same = false; break; }
+  if (same) return false;
+  S.from.set(S.cur); S.to.set(t); S.colFrom.copy(S.colCur); S.colTo.copy(S.colCur); S.umFrom = S.umTo = S.umCur;
+  S.t = 0; S.dur = 0.35; S.morphing = true; S.gen++; own.stats.fades++;
+  return true;
+}
+
+/* ---- high resolution (HI only): rest shapes and normals on the CPU, once per change of target */
+function addComp(out, k, b) {   // out += b * direction k
+  if (b > -1e-5 && b < 1e-5) return;
+  const o = k * N3;
+  if (dirsF) { const d = dirsF.subarray(o, o + N3); for (let i = 0; i < N3; i++) out[i] += b * d[i]; }
+  else { const d = dirsQ.subarray(o, o + N3), bs = b * model.dir_scale[k] / 32767; for (let i = 0; i < N3; i++) out[i] += bs * d[i]; }
+}
+function restOf(raw, ex, out) { out.set(mean); for (let k = 0; k < K; k++) addComp(out, k, raw[k] * ex); for (let j = 0; j < OM; j++) addOwn(out, j, raw[K + j] * ex); }
+function accumNormals(P, out, f0, f1) {
+  for (let f = f0 * 3, fe = f1 * 3; f < fe; f += 3) {
+    const a = faces[f] * 3, b = faces[f + 1] * 3, c = faces[f + 2] * 3;
+    const ax = P[a], ay = P[a + 1], az = P[a + 2];
+    const e1x = P[b] - ax, e1y = P[b + 1] - ay, e1z = P[b + 2] - az;
+    const e2x = P[c] - ax, e2y = P[c + 1] - ay, e2z = P[c + 2] - az;
+    const nx = e1y * e2z - e1z * e2y, ny = e1z * e2x - e1x * e2z, nz = e1x * e2y - e1y * e2x;
+    out[a] += nx; out[a + 1] += ny; out[a + 2] += nz;
+    out[b] += nx; out[b + 1] += ny; out[b + 2] += nz;
+    out[c] += nx; out[c + 1] += ny; out[c + 2] += nz;
+  }
+}
+function normalizeN(out) { for (let i = 0; i < N3; i += 3) { const x = out[i], y = out[i + 1], z = out[i + 2], l = Math.sqrt(x * x + y * y + z * z); if (l > 0) { const s = 1 / l; out[i] = x * s; out[i + 1] = y * s; out[i + 2] = z * s; } } }
+function normalsOf(P, out) { out.fill(0); accumNormals(P, out, 0, NF); normalizeN(out); }
+const eqK = (a, b) => { for (let k = 0; k < KX; k++) if (Math.abs(a[k] - b[k]) > 1e-6 * (1 + Math.abs(a[k]))) return false; return true; };
+/* the segment of the shape on stage: [raw betas at A, raw betas at B, position m between them] */
+function hiTarget() {
+  if (S.mode === 'explore' && hi.exFrom) return [hi.exFrom, hi.exTo, hi.exM];
+  if (S.gen > 0) return [S.from, S.to, ease(S.t)];
+  return [S.cur, S.cur, 1];
+}
+function hiShape() {
+  const [fr, to, m] = hiTarget();
+  if (!(hi.valid && hi.ex === S.ex && hi.smooth === hi.smoothVer && eqK(hi.fromRaw, fr) && eqK(hi.toRaw, to))) {
+    const t0 = performance.now();
+    const same = hi.valid && hi.ex === S.ex && hi.smooth === hi.smoothVer;
+    if (same && eqK(fr, hi.curRaw)) {   // the new A is what is on stage: the old blend (rest shapes are linear in the betas)
+      const A_ = hi.restA, B_ = hi.restB, nA = hi.nrmA, nB = hi.nrmB, w = hi.m;
+      if (w >= 1) { A_.set(B_); nA.set(nB); }
+      else if (w > 0) { for (let i = 0; i < N3; i++) { A_[i] += (B_[i] - A_[i]) * w; nA[i] += (nB[i] - nA[i]) * w; } normalizeN(nA); }
+    } else { restOf(fr, S.ex, hi.restA); normalsOf(hi.restA, hi.nrmA); }
+    const p = hi.pre;
+    if (eqK(to, fr)) { hi.restB.set(hi.restA); hi.nrmB.set(hi.nrmA); }
+    else if (p.done && p.ex === S.ex && p.smooth === hi.smoothVer && eqK(p.raw, to)) { hi.restB.set(p.rest); hi.nrmB.set(p.nrm); hi.stats.preHits++; }
+    else { restOf(to, S.ex, hi.restB); normalsOf(hi.restB, hi.nrmB); }
+    hi.fromRaw.set(fr); hi.toRaw.set(to); hi.ex = S.ex; hi.smooth = hi.smoothVer; hi.valid = true;
+    for (const n of ['position', 'position2', 'normal', 'normal2']) hiGeo.getAttribute(n).needsUpdate = true;
+    const ms = performance.now() - t0, st = hi.stats; st.segs++; st.segMsLast = ms; st.segMsSum += ms; if (ms > st.segMsMax) st.segMsMax = ms;
+  }
+  hi.m = m; uMix.value = m;
+  for (let k = 0; k < KX; k++) hi.curRaw[k] = fr[k] + (to[k] - fr[k]) * m;
+  J.set(J0);
+  for (let k = 0; k < K; k++) { const b = beta[k], o = k * NJ * 3; for (let i = 0; i < NJ * 3; i++) J[i] += b * Jd[o + i]; }
+  const zA = hi.restA, zB = hi.restB; let mz = 1e9;
+  for (let i = 2; i < N3; i += 3) { const z = zA[i] + (zB[i] - zA[i]) * m; if (z < mz) mz = z; }
+  S.floorZ = mz;
+}
+/* during the hold of the parade, build the next ant's rest shape and normals in slices of HI_SLICE_MS per frame */
+const HI_SLICE_MS = 2.5;
+function hiIdle() {
+  if (S.mode !== 'parade' || !S.playing || S.morphing || S.order.length < 2) return;
+  const p0 = posInOrder(), ni = S.order[p0 < 0 ? 0 : (p0 + 1) % S.order.length], p = hi.pre;
+  let nxt = specs[ni].beta;
+  if (own) { if (S.own) { ownLoad(ni); if (own.jobs.has(ni)) return; } nxt = ownVec(ni, own.vec); }   // the next ant's surface is on its way: build it when it is here
+  if (p.stage < 0 || p.ex !== S.ex || p.smooth !== hi.smoothVer || !eqK(p.raw, nxt)) { p.raw.set(nxt); p.ex = S.ex; p.smooth = hi.smoothVer; p.stage = 0; p.done = false; hi.stats.preJobs++; }
+  const t0 = performance.now();
+  while (!p.done && performance.now() - t0 < HI_SLICE_MS) {
+    if (p.stage === 0) { p.rest.set(mean); p.k = 0; p.stage = 1; }
+    else if (p.stage === 1) { if (p.k < KX) { if (p.k < K) addComp(p.rest, p.k, p.raw[p.k] * p.ex); else addOwn(p.rest, p.k - K, p.raw[p.k] * p.ex); p.k++; } else { p.nrm.fill(0); p.f = 0; p.stage = 2; } }
+    else if (p.stage === 2) { const f1 = Math.min(NF, p.f + 32768); accumNormals(p.rest, p.nrm, p.f, f1); p.f = f1; if (f1 >= NF) p.stage = 3; }
+    else { normalizeN(p.nrm); p.done = true; }
+  }
+}
+function hiStep(dt) {
+  /* shape state: as in the standard frame, except that explore moves along a straight segment (one position m),
+     so that the GPU blend between two rest shapes shows it exactly */
+  if (S.mode === 'explore') {
+    if (!hi.exFrom || !eqK(hi.exTo, S.to)) { hi.exFrom = S.cur.slice(); hi.exTo.set(S.to); hi.exM = 0; }
+    if (hi.exM < 1) {
+      let span = 0; for (let k = 0; k < KX; k++) span = Math.max(span, Math.abs(hi.exTo[k] - hi.exFrom[k]));
+      const a = 1 - Math.exp(-dt * 13); hi.exM += (1 - hi.exM) * a; if ((1 - hi.exM) * span <= 1e-4) hi.exM = 1;
+      for (let k = 0; k < KX; k++) S.cur[k] = hi.exFrom[k] + (hi.exTo[k] - hi.exFrom[k]) * hi.exM;
+      S.colCur.lerp(S.colTo, a); S.umCur += (S.umTo - S.umCur) * a; shapeDirty = true; hueDirty = true; mapDirty = true;
+    }
+  } else {
+    hi.exFrom = null;
+    if (S.morphing) {
+      S.t = Math.min(1, S.t + dt / S.dur); const e = ease(S.t);
+      for (let k = 0; k < KX; k++) S.cur[k] = S.from[k] + (S.to[k] - S.from[k]) * e;
+      S.colCur.copy(S.colFrom).lerp(S.colTo, e); S.umCur = Math.exp(Math.log(S.umFrom) + (Math.log(S.umTo) - Math.log(S.umFrom)) * e);
+      shapeDirty = true; hueDirty = true; mapDirty = true;
+      if (S.t >= 1) S.morphing = false;
+    } else if (own && ownFade()) {
+      /* the ant's own surface fades in (or out); the parade's hold waits for it */
+    } else if (S.playing && S.order.length > 1) {
+      S.hold += dt * S.speed; if (S.hold >= HOLD) step(1, false);
+    }
+  }
+  const wTarget = S.walk ? 1 : 0;
+  if (S.walkAmt !== wTarget) { S.walkAmt += Math.sign(wTarget - S.walkAmt) * Math.min(Math.abs(wTarget - S.walkAmt), dt * 2.5); shapeDirty = true; }
+  const posing = S.walkAmt > 0.001;
+  if (shapeDirty) { for (let k = 0; k < K; k++) beta[k] = S.cur[k] * S.ex; hiShape(); }
+  if (posing) { S.phase += dt * 2 * Math.PI * WALK_HZ * S.walkAmt; setPose(clock, S.walkAmt); hi.posed = true; }
+  else if (hi.posed) { setPose(clock, 0); hi.posed = false; }   // amount 0: every bone matrix is the identity
+  shapeDirty = false;
+  hiIdle();
+}
+function hiWireOn() {
+  if (hi.wireIndex) return;
+  const t0 = performance.now(); if (!nbr) buildEdges(); hi.stats.edgesMs = performance.now() - t0;
+  hiWireGeo.setIndex(new THREE.BufferAttribute(edges, 1)); hi.wireIndex = true;
+}
+
+/* ------------------------------------------------------------------ side list */
+const listEl = $('#list'), chipsEl = $('#chips'), tallyEl = $('#tally');
+const rows = [], groups = [];
+{
+  const frag = document.createDocumentFragment(); let g = null;
+  for (const s of specs) {
+    if (!g || g.sub !== s.sub) {
+      const h = document.createElement('div'); h.className = 'grp-h'; h.style.setProperty('--c', colOf(s.sub));
+      h.innerHTML = '<span class="sw"></span><span>' + esc(s.sub) + '</span><span class="n"></span>';
+      frag.appendChild(h); g = { sub: s.sub, h, items: [] }; groups.push(g);
+    }
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'row'; b.dataset.i = s.i; b.setAttribute('role', 'option');
+    b.style.setProperty('--c', colOf(s.sub));
+    b.innerHTML = '<span class="nm">' + s.html + '</span><span class="cd">' + esc(s.code) + '</span>';
+    frag.appendChild(b); rows[s.i] = b; g.items.push(s.i);
+  }
+  const none = document.createElement('div'); none.className = 'none'; none.id = 'none'; none.hidden = true; none.textContent = 'No ant matches. Clear the search or the subfamily filter to see all ' + N + '.';
+  frag.appendChild(none); listEl.appendChild(frag);
+  const chipDefs = Object.keys(SUB_COL).map(sub => ({ key: sub, label: sub, col: SUB_COL[sub], n: specs.filter(s => s.sub === sub).length }));
+  const others = specs.filter(s => !SUB_COL[s.sub]);
+  chipDefs.push({ key: '*other', label: 'Other subfamilies', col: OTHER_COL, n: others.length });
+  for (const c of chipDefs) {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.dataset.sub = c.key; b.setAttribute('aria-pressed', 'false'); b.style.setProperty('--c', c.col);
+    b.innerHTML = '<span class="sw"></span>' + esc(c.label) + ' <span class="n">' + c.n + '</span>';
+    chipsEl.appendChild(b);
+  }
+}
+let lastListTouch = -1e9;
+['wheel', 'touchstart', 'pointerdown', 'keydown'].forEach(ev => listEl.addEventListener(ev, () => { lastListTouch = performance.now(); }, { passive: true }));
+function applyFilter() {
+  const q = S.query.trim().toLowerCase();
+  const ok = s => (!S.sub || (S.sub === '*other' ? !SUB_COL[s.sub] : s.sub === S.sub)) && (!q || s.hay.includes(q));
+  S.order = [];
+  for (const g of groups) {
+    let n = 0;
+    for (const i of g.items) { const show = ok(specs[i]); rows[i].hidden = !show; if (show) { n++; S.order.push(i); } }
+    g.h.hidden = n === 0; g.h.lastChild.textContent = n;
+  }
+  $('#none').hidden = S.order.length > 0;
+  tallyEl.textContent = S.order.length === N ? 'All ' + N + ' ' + DS.noun + ' are in the parade' : S.order.length + ' of ' + N + ' ' + DS.noun + ' in the parade';
+  $('#c-n').textContent = S.order.length || N;
+  $('#track').setAttribute('aria-valuemax', S.order.length || 1);
+  chipsEl.querySelectorAll('.chip').forEach(c => { const on = c.dataset.sub === S.sub; c.classList.toggle('on', on); c.setAttribute('aria-pressed', on); });
+  mapDirty = true; updateCounter();
+}
+function markRow(i, scroll) {
+  const old = listEl.querySelector('.row.on'); if (old) { old.classList.remove('on'); old.setAttribute('aria-selected', 'false'); }
+  if (i < 0) return;
+  const r = rows[i]; r.classList.add('on'); r.setAttribute('aria-selected', 'true');
+  if (r.hidden) return;
+  if (scroll === 'never' || (scroll !== 'force' && performance.now() - lastListTouch < 3500)) return;
+  const top = r.offsetTop - 34, bottom = r.offsetTop + r.offsetHeight, vt = listEl.scrollTop, vb = vt + listEl.clientHeight;
+  if (top < vt || bottom > vb) listEl.scrollTo({ top: Math.max(0, r.offsetTop - listEl.clientHeight * 0.38), behavior: reduce ? 'auto' : 'smooth' });
+}
+
+/* ------------------------------------------------------------------ readouts */
+const hSub = $('#h-sub'), hTribe = $('#h-tribe'), hName = $('#h-name'), hMeta = $('#h-meta'), cI = $('#c-i'), fillEl = $('#fill'), trackEl = $('#track'), mLit = $('#m-lit');
+function swapIn(el) { el.classList.remove('swap'); void el.offsetWidth; el.classList.add('swap'); }
+function showSpecimen(s) {
+  hSub.textContent = s.sub; hTribe.textContent = DS.second(s);
+  hName.innerHTML = s.html;
+  hMeta.innerHTML = DS.meta(s);
+  mLit.textContent = s.sub;
+  swapIn(hName);
+}
+function posInOrder() { return S.order.indexOf(S.idx); }
+function updateCounter() {
+  const p = S.mode === 'parade' ? posInOrder() : -1;
+  cI.textContent = p < 0 ? '···' : String(p + 1).padStart(3, '0');
+  const frac = p < 0 || !S.order.length ? 0 : (p + 1) / S.order.length;
+  fillEl.style.width = (frac * 100).toFixed(2) + '%';
+  trackEl.setAttribute('aria-valuenow', p < 0 ? 0 : p + 1);
+  if (p >= 0) trackEl.setAttribute('aria-valuetext', specs[S.idx].plain);
+}
+const playBtn = $('#b-play'), playIco = $('#p-ico');
+function setPlaying(on) {
+  S.playing = on; S.hold = 0;
+  playIco.setAttribute('d', on ? 'M4 3h3v10H4zM9 3h3v10H9z' : 'M4.5 2.6v10.8L13.4 8z');
+  playBtn.setAttribute('aria-label', on ? 'Pause the parade' : 'Play the parade');
+}
+
+/* ------------------------------------------------------------------ moving between ants */
+function startMorph(toBeta, toCol, toUm, dur) {
+  S.from.set(S.cur); S.to.set(toBeta); S.colFrom.copy(S.colCur); S.colTo.copy(toCol); S.umFrom = S.umCur; S.umTo = toUm;
+  S.t = 0; S.dur = dur; S.morphing = true; S.hold = 0; S.gen++;
+}
+function goTo(i, opt) {
+  opt = opt || {};
+  const s = specs[i]; S.mode = 'parade'; S.idx = i;
+  if (own && S.own) ownLoad(i);
+  startMorph(own ? ownVec(i, own.vec) : s.beta, s.col, s.um, opt.dur || MORPH / S.speed);
+  showSpecimen(s); markRow(i, opt.scroll); updateCounter(); mapDirty = true;
+  if (opt.user) { try { location.replace('#' + PRE + s.slug); } catch (e) { /* the hash is a convenience only */ } }
+}
+function step(d, user) {
+  if (!S.order.length) return;
+  let p = posInOrder();
+  p = p < 0 ? (d > 0 ? 0 : S.order.length - 1) : (p + d + S.order.length) % S.order.length;
+  goTo(S.order[p], user ? { dur: 0.45, scroll: 'force' } : null);
+}
+function pick(i, opt) { setPlaying(false); goTo(i, Object.assign({ user: true, dur: 0.7 }, opt)); }
+
+/* ------------------------------------------------------------------ shape map */
+const mapC = $('#map'), mctx = mapC.getContext('2d'), tip = $('#tip');
+let mapW = 0, mapH = 0, hover = -1; const mapX = new Float32Array(N), mapY = new Float32Array(N);
+const b1 = specs.map(s => s.beta[0]), b2 = specs.map(s => s.beta[1]);
+const X0 = Math.min(...b1), X1 = Math.max(...b1), Y0 = Math.min(...b2), Y1 = Math.max(...b2);
+const PADL = 14, PADR = 12, PADT = 10, PADB = 24;
+/* the x-axis labels: the high-resolution builder says what component 1 does (model.map_x_labels) */
+const MAPX = (HI && model.map_x_labels) || ['← longer legs', 'shorter legs →'];
+const toPx = (x, y) => [PADL + (x - X0) / (X1 - X0) * (mapW - PADL - PADR), mapH - PADB - (y - Y0) / (Y1 - Y0) * (mapH - PADT - PADB)];
+const fromPx = (px, py) => [X0 + (px - PADL) / (mapW - PADL - PADR) * (X1 - X0), Y0 + (mapH - PADB - py) / (mapH - PADT - PADB) * (Y1 - Y0)];
+function sizeMap() {
+  const r = mapC.getBoundingClientRect(); if (!r.width) return;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2); mapW = r.width; mapH = r.height;
+  mapC.width = Math.round(mapW * dpr); mapC.height = Math.round(mapH * dpr); mctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  for (let i = 0; i < N; i++) { const p = toPx(b1[i], b2[i]); mapX[i] = p[0]; mapY[i] = p[1]; }
+  mapDirty = true;
+}
+const inOrder = new Uint8Array(N);
+function drawMap() {
+  if (!mapW) return;
+  mapDirty = false;
+  const c = mctx; c.clearRect(0, 0, mapW, mapH);
+  inOrder.fill(0); for (const i of S.order) inOrder[i] = 1;
+  const litSub = S.mode === 'parade' ? specs[S.idx].sub : null, hue = cssHue;
+  c.fillStyle = 'rgba(226,232,245,0.20)';
+  for (let i = 0; i < N; i++) { if (specs[i].sub === litSub) continue; c.globalAlpha = inOrder[i] ? 1 : 0.35; c.beginPath(); c.arc(mapX[i], mapY[i], 1.7, 0, 6.2832); c.fill(); }
+  c.fillStyle = hue;
+  for (let i = 0; i < N; i++) { if (specs[i].sub !== litSub) continue; c.globalAlpha = inOrder[i] ? 0.95 : 0.35; c.beginPath(); c.arc(mapX[i], mapY[i], 2.3, 0, 6.2832); c.fill(); }
+  c.globalAlpha = 1;
+  c.font = '10px "DM Mono", ui-monospace, monospace'; c.fillStyle = 'rgba(153,162,180,0.9)'; c.textBaseline = 'alphabetic';
+  c.textAlign = 'left'; c.fillText(MAPX[0], PADL - 6, mapH - 8);
+  c.textAlign = 'right'; c.fillText(MAPX[1], mapW - 6, mapH - 8);
+  c.save(); c.translate(10, PADT + 2); c.rotate(-Math.PI / 2); c.textAlign = 'right'; c.fillText('component 2', 0, 0); c.restore();
+  if (hover >= 0) { c.strokeStyle = 'rgba(238,241,247,0.9)'; c.lineWidth = 1; c.beginPath(); c.arc(mapX[hover], mapY[hover], 5, 0, 6.2832); c.stroke(); }
+  const p = toPx(S.cur[0], S.cur[1]);
+  c.strokeStyle = 'rgba(238,241,247,0.22)'; c.lineWidth = 1; c.beginPath(); c.moveTo(p[0], PADT - 4); c.lineTo(p[0], mapH - PADB + 4); c.moveTo(PADL - 6, p[1]); c.lineTo(mapW - PADR + 4, p[1]); c.stroke();
+  c.fillStyle = hue; c.shadowColor = hue; c.shadowBlur = 12; c.beginPath(); c.arc(p[0], p[1], 4.5, 0, 6.2832); c.fill(); c.shadowBlur = 0;
+  c.strokeStyle = '#0c0f15'; c.lineWidth = 2; c.stroke(); c.strokeStyle = '#eef1f7'; c.lineWidth = 1.2; c.beginPath(); c.arc(p[0], p[1], 6.6, 0, 6.2832); c.stroke();
+}
+function nearestDot(px, py, maxD) { let best = -1, bd = maxD * maxD; for (let i = 0; i < N; i++) { const dx = mapX[i] - px, dy = mapY[i] - py, d = dx * dx + dy * dy; if (d < bd) { bd = d; best = i; } } return best; }
+const exBeta = new Float32Array(K), exCol = new THREE.Color();
+function explore(px, py) {
+  px = Math.max(PADL, Math.min(mapW - PADR, px)); py = Math.max(PADT, Math.min(mapH - PADB, py));
+  const SIG = 16, inv = 1 / (2 * SIG * SIG);
+  let sw = 0, r = 0, g = 0, b = 0, lu = 0, lb = 0; exBeta.fill(0);
+  let n1 = -1, n2 = -1, d1 = 1e18, d2 = 1e18;
+  for (let i = 0; i < N; i++) {
+    const dx = mapX[i] - px, dy = mapY[i] - py, d = dx * dx + dy * dy;
+    if (d < d1) { if (n1 < 0 || specs[n1].plain !== specs[i].plain) { d2 = d1; n2 = n1; } d1 = d; n1 = i; } else if (d < d2 && specs[i].plain !== specs[n1].plain) { d2 = d; n2 = i; }
+    const w = Math.exp(-d * inv); if (w < 1e-9) continue;
+    const s = specs[i]; sw += w; for (let k = 0; k < K; k++) exBeta[k] += w * s.beta[k];
+    r += w * s.col.r; g += w * s.col.g; b += w * s.col.b; lu += w * Math.log(s.um); lb += w * Math.log(s.bl);
+  }
+  let um, bl;
+  if (sw < 1e-6) { const s = specs[n1]; exBeta.set(s.beta); exCol.copy(s.col); um = s.um; bl = s.bl; }
+  else { for (let k = 0; k < K; k++) exBeta[k] /= sw; exCol.setRGB(r / sw, g / sw, b / sw); um = Math.exp(lu / sw); bl = Math.exp(lb / sw); }
+  const xy = fromPx(px, py); exBeta[0] = xy[0]; exBeta[1] = xy[1];
+  if (S.mode !== 'explore') { S.mode = 'explore'; setPlaying(false); markRow(-1); S.morphing = false; hSub.textContent = 'Shape space'; hTribe.textContent = 'your own blend'; mLit.textContent = 'your blend'; }
+  S.to.set(exBeta); if (OM) S.to.fill(0, K); S.colTo.copy(exCol); S.umTo = um;   // a blend shows the K numbers only
+  const a = specs[n1], c2 = n2 >= 0 ? specs[n2] : null;
+  const key2 = a.i + '|' + (c2 ? c2.i : -1);
+  if (explore.key !== key2) { explore.key = key2; hName.innerHTML = '<span class="rm">between</span> ' + a.html + (c2 ? ' <span class="rm">and</span> ' + c2.html : ''); }
+  hMeta.innerHTML = DS.blend(bl);
+  updateCounter(); mapDirty = true;
+}
+{
+  let down = null, dragging = false;
+  const local = e => { const r = mapC.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+  mapC.addEventListener('pointerdown', e => { down = local(e); dragging = false; try { mapC.setPointerCapture(e.pointerId); } catch (err) { /* older browsers */ } });
+  mapC.addEventListener('pointermove', e => {
+    const p = local(e);
+    if (down) { if (!dragging && Math.hypot(p[0] - down[0], p[1] - down[1]) > 5) dragging = true; if (dragging) { hover = -1; tip.hidden = true; explore(p[0], p[1]); } return; }
+    const h = nearestDot(p[0], p[1], 12);
+    if (h !== hover) { hover = h; mapDirty = true; }
+    if (h >= 0) { tip.hidden = false; tip.innerHTML = specs[h].html; tip.style.left = Math.max(60, Math.min(mapW - 60, mapX[h])) + 'px'; tip.style.top = mapY[h] + 'px'; mapC.style.cursor = 'pointer'; } else { tip.hidden = true; mapC.style.cursor = 'crosshair'; }
+  });
+  const up = e => { if (!down) return; const p = local(e); if (!dragging) { const h = nearestDot(p[0], p[1], 12); if (h >= 0) pick(h, { scroll: 'force' }); else explore(p[0], p[1]); } down = null; dragging = false; };
+  mapC.addEventListener('pointerup', up); mapC.addEventListener('pointercancel', () => { down = null; dragging = false; });
+  mapC.addEventListener('pointerleave', () => { if (!down) { hover = -1; tip.hidden = true; mapDirty = true; } });
+}
+
+/* ------------------------------------------------------------------ controls */
+listEl.addEventListener('click', e => { const r = e.target.closest('.row'); if (r) pick(+r.dataset.i, { scroll: 'never' }); });
+chipsEl.addEventListener('click', e => {
+  const c = e.target.closest('.chip'); if (!c) return;
+  S.sub = S.sub === c.dataset.sub ? null : c.dataset.sub; applyFilter();
+  if (S.order.length && posInOrder() < 0) goTo(S.order[0], { scroll: 'force' });
+});
+$('#q').addEventListener('input', e => { S.query = e.target.value; applyFilter(); });
+playBtn.addEventListener('click', () => { const on = !S.playing; setPlaying(on); if (on) { if (S.mode === 'explore') step(1, false); else S.hold = HOLD; } });
+$('#b-prev').addEventListener('click', () => step(-1, true));
+$('#b-next').addEventListener('click', () => step(1, true));
+$('#b-rand').addEventListener('click', () => { if (!S.order.length) return; let i; do { i = S.order[Math.floor(Math.random() * S.order.length)]; } while (S.order.length > 1 && i === S.idx); goTo(i, { dur: 0.7, scroll: 'force' }); });
+const SPEEDS = [1, 2, 4, 0.5];
+$('#b-speed').addEventListener('click', e => { S.speed = SPEEDS[(SPEEDS.indexOf(S.speed) + 1) % SPEEDS.length]; e.currentTarget.textContent = (S.speed === 0.5 ? '½' : S.speed) + '×'; });
+function setView(v) {
+  if (HI && v === 'wire') hiWireOn();
+  S.view = v;
+  mesh.material = v === 'chitin' ? matChitin : v === 'wire' ? matBody : matXray;
+  mesh.castShadow = v !== 'xray'; wire.visible = v === 'wire';
+  shadowMat.opacity = v === 'xray' ? 0 : 0.5;
+  document.querySelectorAll('#seg button').forEach(b => { const on = b.dataset.view === v; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+  hueDirty = true;
+}
+$('#seg').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setView(b.dataset.view); });
+const tog = (id, fn) => $(id).addEventListener('click', e => { const on = !e.currentTarget.classList.contains('on'); e.currentTarget.classList.toggle('on', on); e.currentTarget.setAttribute('aria-pressed', on); fn(on); });
+tog('#t-walk', on => { S.walk = on; });
+tog('#t-size', on => { S.trueSize = on; });
+tog('#t-own', on => { S.own = on; whatNow(); });
+/* the line under the ant's name says what is on screen: the shape model's numbers alone, or with the registered
+   detail of the specimen on top (the weight of a loaded surface: places K.. of the shape vector) */
+let whatKey = '';
+function whatNow() {
+  if (!HI) return;
+  let w = 0; for (let k = K; k < KX; k++) w += S.cur[k];
+  const key = w > 0.5 ? 'detail' : !(own && S.own && S.mode === 'parade') ? 'model' : own.bad.has(S.idx) ? 'none' : 'wait';
+  if (key === whatKey) return;
+  whatKey = key;
+  $('#h-what').classList.toggle('detail', key === 'detail');
+  $('#h-what-t').textContent = key === 'detail' ? 'Shape model + registered detail' : key === 'wait' ? 'Shape model · detail is loading'
+    : key === 'none' ? 'Shape model alone · detail did not load' : 'Shape model alone · ' + K + ' components';
+}
+if (!own) { $('#t-own').style.display = 'none'; document.querySelectorAll('.own-only').forEach(e => { e.style.display = 'none'; }); }
+tog('#t-tools', on => { $('#tools').classList.toggle('open', on); requestAnimationFrame(sizeMap); });
+if (reduce) { $('#t-walk').classList.remove('on'); $('#t-walk').setAttribute('aria-pressed', 'false'); }
+$('#t-terms').addEventListener('click', e => { const f = $('.foot'), on = !f.classList.contains('open'); f.classList.toggle('open', on); e.currentTarget.setAttribute('aria-expanded', on ? 'true' : 'false'); });
+$('#r-smooth').addEventListener('input', e => { const l = +e.target.value; if (HI) { hiSmooth(l); return; } $('#o-smooth').textContent = SMOOTH_NAMES[l]; setSmoothing(l); });
+/* high resolution: smoothing all directions takes up to a second, so say so and let the label paint first */
+let hiSmoothReq = -1;
+function hiSmooth(l) {
+  hiSmoothReq = l; $('#o-smooth').textContent = 'working';
+  setTimeout(() => { if (hiSmoothReq !== l) return; const t0 = performance.now(); setSmoothing(l); hi.stats.smoothMs = performance.now() - t0; $('#o-smooth').textContent = SMOOTH_NAMES[l]; }, 40);
+}
+$('#r-ex').addEventListener('input', e => { S.ex = +e.target.value / 100; $('#o-ex').textContent = e.target.value + ' %'; shapeDirty = true; });
+{
+  let scrub = false;
+  const at = e => { if (!S.order.length) return; const r = trackEl.getBoundingClientRect(); const f = Math.max(0, Math.min(0.9999, (e.clientX - r.left) / r.width)); const i = S.order[Math.floor(f * S.order.length)]; if (i !== S.idx || S.mode !== 'parade') { setPlaying(false); goTo(i, { dur: 0.28, scroll: 'force' }); } };
+  trackEl.addEventListener('pointerdown', e => { scrub = true; try { trackEl.setPointerCapture(e.pointerId); } catch (err) { /* older browsers */ } at(e); });
+  trackEl.addEventListener('pointermove', e => { if (scrub) at(e); });
+  trackEl.addEventListener('pointerup', () => { scrub = false; }); trackEl.addEventListener('pointercancel', () => { scrub = false; });
+  trackEl.addEventListener('keydown', e => { if (e.key === 'ArrowRight') { step(1, true); e.preventDefault(); e.stopPropagation(); } else if (e.key === 'ArrowLeft') { step(-1, true); e.preventDefault(); e.stopPropagation(); } });
+}
+window.addEventListener('keydown', e => {
+  const t = e.target, tag = t && t.tagName; if (tag === 'INPUT' || tag === 'TEXTAREA' || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.key === ' ' && tag !== 'BUTTON' && tag !== 'SUMMARY') { e.preventDefault(); playBtn.click(); }
+  else if (e.key === 'ArrowRight') step(1, true);
+  else if (e.key === 'ArrowLeft') step(-1, true);
+});
+
+/* orbit: drag to turn, wheel or pinch to zoom */
+{
+  const pts = new Map(); let pinch = 0;
+  const touch = () => { S.lastTouch = performance.now(); };
+  canvas.addEventListener('pointerdown', e => { pts.set(e.pointerId, [e.clientX, e.clientY]); try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* older browsers */ } pinch = 0; touch(); });
+  canvas.addEventListener('pointermove', e => {
+    const p = pts.get(e.pointerId); if (!p) return;
+    const dx = e.clientX - p[0], dy = e.clientY - p[1]; p[0] = e.clientX; p[1] = e.clientY; touch();
+    if (pts.size === 1) { S.theta -= dx * 0.0065; S.phi = Math.max(0.04, Math.min(1.5, S.phi + dy * 0.005)); }
+    else if (pts.size === 2) { const [a, b] = [...pts.values()]; const d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) S.zoom = Math.max(0.3, Math.min(2.6, S.zoom * pinch / d)); pinch = d; }
+  });
+  const end = e => { pts.delete(e.pointerId); pinch = 0; touch(); };
+  canvas.addEventListener('pointerup', end); canvas.addEventListener('pointercancel', end);
+  canvas.addEventListener('wheel', e => { e.preventDefault(); S.zoom = Math.max(0.3, Math.min(2.6, S.zoom * Math.exp(e.deltaY * 0.0011))); touch(); }, { passive: false });
+}
+
+/* ------------------------------------------------------------------ colour, size, frame */
+let cssHue = '#338ced', hueDirty = true; const lin = new THREE.Color(), lin2 = new THREE.Color();
+function applyHue() {
+  hueDirty = false;
+  const c = S.colCur, css = 'rgb(' + Math.round(c.r * 255) + ',' + Math.round(c.g * 255) + ',' + Math.round(c.b * 255) + ')';
+  if (css !== cssHue) { cssHue = css; stage.style.setProperty('--hue', css); mapDirty = true; }
+  lin.copy(c).convertSRGBToLinear();
+  matChitin.color.copy(lin).multiplyScalar(0.42);
+  rim.color.copy(lin).lerp(lin2.setRGB(1, 1, 1), 0.35); rim2.color.copy(lin).lerp(lin2, 0.6);
+  matWire.color.copy(lin).lerp(lin2, 0.05);
+  matXray.uniforms.uColor.value.copy(lin).lerp(lin2, 0.3);
+  floorMat.uniforms.uColor.value.copy(lin).lerp(lin2, 0.45);
+}
+let vw = 0, vh = 0;
+function resize() {
+  const r = stage.getBoundingClientRect(); if (!r.width || !r.height) return;
+  vw = r.width; vh = r.height; renderer.setSize(vw, vh, false); camera.aspect = vw / vh;
+  const wide = vw > 760 && getComputedStyle($('#tools')).display !== 'none' && !$('#tools').classList.contains('open');
+  camera.setViewOffset(vw, vh, wide ? 110 : 0, vw > 600 ? -22 : 0, vw, vh); sizeMap();
+}
+if (window.ResizeObserver) new ResizeObserver(resize).observe(stage); else window.addEventListener('resize', resize);
+const sbEl = $('#sb'), sbLab = $('#sb-l'); let sbKey = '';
+const UNITS = [0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10];
+function updateScaleBar(camDist) {
+  const pxPerWorld = vh / (2 * Math.tan(FOV * Math.PI / 360) * camDist), pxPerMm = pxPerWorld * S.scale / (S.umCur / 1000);
+  let u = UNITS[0]; for (const c of UNITS) if (c * pxPerMm <= 120) u = c;
+  const w = Math.round(u * pxPerMm), k = u + '|' + w;
+  if (k !== sbKey) { sbKey = k; sbEl.style.width = w + 'px'; sbLab.textContent = (u < 1 ? u * 1000 + ' µm' : u + ' mm'); }
+}
+
+let last = performance.now(), clock = 0;
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.05, Math.max(0, (now - last) / 1000)); last = now; clock += dt;
+  if (!vw) return;
+  const tA = performance.now();
+  if (HI) hiStep(dt); else {
+  /* shape state */
+  if (S.mode === 'explore') {
+    const a = 1 - Math.exp(-dt * 13); let moved = false;
+    for (let k = 0; k < K; k++) { const d = S.to[k] - S.cur[k]; if (Math.abs(d) > 1e-4) { S.cur[k] += d * a; moved = true; } }
+    if (moved) { S.colCur.lerp(S.colTo, a); S.umCur += (S.umTo - S.umCur) * a; shapeDirty = true; hueDirty = true; mapDirty = true; }
+  } else if (S.morphing) {
+    S.t = Math.min(1, S.t + dt / S.dur); const e = ease(S.t);
+    for (let k = 0; k < K; k++) S.cur[k] = S.from[k] + (S.to[k] - S.from[k]) * e;
+    S.colCur.copy(S.colFrom).lerp(S.colTo, e); S.umCur = Math.exp(Math.log(S.umFrom) + (Math.log(S.umTo) - Math.log(S.umFrom)) * e);
+    shapeDirty = true; hueDirty = true; mapDirty = true;
+    if (S.t >= 1) S.morphing = false;
+  } else if (S.playing && S.order.length > 1) {
+    S.hold += dt * S.speed; if (S.hold >= HOLD) step(1, false);
+  }
+  /* geometry */
+  const wTarget = S.walk ? 1 : 0;
+  if (S.walkAmt !== wTarget) { S.walkAmt += Math.sign(wTarget - S.walkAmt) * Math.min(Math.abs(wTarget - S.walkAmt), dt * 2.5); shapeDirty = true; }
+  const posing = S.walkAmt > 0.001;
+  if (shapeDirty) { for (let k = 0; k < K; k++) beta[k] = S.cur[k] * S.ex; buildRest(); }
+  if (posing) { S.phase += dt * 2 * Math.PI * WALK_HZ * S.walkAmt; setPose(clock, S.walkAmt); skin(); }
+  else if (shapeDirty) posed.set(rest);
+  if (posing || shapeDirty) { computeNormals(); posAttr.needsUpdate = true; nrmAttr.needsUpdate = true; }
+  shapeDirty = false;
+  }
+  S.cpuLast = performance.now() - tA;
+  S.cpuMs = (S.cpuMs || 0) * 0.9 + S.cpuLast * 0.1;
+  if (hueDirty) applyHue();
+  whatNow();
+  /* size, floor, camera */
+  const sT = S.trueSize ? S.umCur / UM_MAX : 1; S.scale += (sT - S.scale) * (1 - Math.exp(-dt * 6));
+  ant.scale.setScalar(S.scale); ant.position.y = -S.floorZ * S.scale;
+  if (S.freeze) floorMat.uniforms.uOff.value = 0;   // probes only: a pinned pose stands on a still floor
+  else floorMat.uniforms.uOff.value = (floorMat.uniforms.uOff.value + dt * S.vWalk * S.walkAmt * S.walkAmt * S.scale) % 0.17;   // feet and phase both scale with the amount
+  if (S.spin && now - S.lastTouch > 2600) S.theta += dt * 0.11;
+  const tanH = Math.tan(FOV * Math.PI / 360), base = Math.max((camera.aspect < 1 ? 1.1 : 1.42) / (tanH * camera.aspect), 0.86 / tanH), dist = base * S.zoom;
+  const ty = 0.2;
+  camera.position.set(dist * Math.cos(S.phi) * Math.sin(S.theta), ty + dist * Math.sin(S.phi), dist * Math.cos(S.phi) * Math.cos(S.theta));
+  camera.lookAt(0, ty, 0);
+  updateScaleBar(dist);
+  if (mapDirty) drawMap();
+  renderer.render(scene, camera);
+}
+
+/* ------------------------------------------------------------------ start */
+applyFilter();
+/* both resolutions start at the slider's own value, 1 = 'light' (high resolution since 2026-12-20; it started unsmoothed until then) */
+{ const t0 = performance.now(); setSmoothing(+$('#r-smooth').value); if (HI) hi.stats.smoothMs = performance.now() - t0; }
+$('#o-smooth').textContent = SMOOTH_NAMES[+$('#r-smooth').value];
+S.ex = +$('#r-ex').value / 100; $('#o-ex').textContent = $('#r-ex').value + ' %';
+/* Without an ant in the address the parade starts at DS.first where the data set names one. AntScan's list opens with
+   eight Amblyoponinae that look much alike, so its parade starts on the last of them and moves on to another subfamily. */
+let startIdx = S.order[0], fromHash = false, hiMissing = false;
+if (DS.first) { const s = specs.find(s => s.id === DS.first); if (s) startIdx = s.i; }
+const hashSlug = () => stripRes(location.hash).replace(/^#/, '').replace(PLAYRE, '').replace(/^antscan(\/|--)/i, '').replace(/^tunosemi\//i, 'tunosemi--').toLowerCase();
+const findHash = () => { const h = hashSlug(); return h ? specs.find(s => s.slug === h) : null; };
+{ const s = findHash(); if (s) { startIdx = s.i; fromHash = true; } else if (HI && hashSlug() && !/^(antscan|tunosemi)$/.test(hashSlug())) hiMissing = true; }
+{ const s = specs[startIdx]; S.cur.set(s.beta); S.colCur.copy(s.col); S.umCur = s.um; S.idx = startIdx; showSpecimen(s); markRow(startIdx, 'force'); updateCounter(); }
+if (hiMissing) hMeta.innerHTML = 'This one is not in the high-resolution set, so the parade starts where it usually does.<br>' + hMeta.innerHTML;
+if (KEEP_PLAYING) {   // came through the resolution switch while the parade was playing
+  setPlaying(true);
+  try { location.replace('#' + location.hash.replace(/^#/, '').replace(PLAYRE, '')); } catch (e) { /* the address is a convenience only */ }
+} else if (fromHash) setPlaying(false); else setPlaying(S.playing);
+window.addEventListener('hashchange', () => {
+  if (resOf(location.hash) !== RES) { if (!switching) { switching = true; location.reload(); } return; }
+  if (dsOf(location.hash) !== DSKEY) { switchTo(dsOf(location.hash)); return; }
+  const s = findHash(); if (s && s.i !== S.idx) pick(s.i, { user: false, scroll: 'force' });
+});
+if (HI) {   // the footer's counts follow the high-resolution model
+  document.querySelectorAll('.v-nv').forEach(e => { e.textContent = NV.toLocaleString('en-US'); });
+  document.querySelectorAll('.v-npc').forEach(e => { e.textContent = K; });
+  document.querySelectorAll('.v-nsp').forEach(e => { e.textContent = N; });
+  if (model.model_n_specimens) {
+    document.querySelectorAll('.v-nmod').forEach(e => { e.textContent = model.model_n_specimens; });
+    document.querySelectorAll('.v-noth').forEach(e => { e.textContent = model.model_n_specimens - N; });
+  }
+  if (model.explained_variance_pct) document.querySelectorAll('.v-evp').forEach(e => { e.textContent = model.explained_variance_pct.toFixed(1); });
+}
+resize(); veil.hidden = true;
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { mapDirty = true; });
+window.__parade = { S, specs, goTo, pick, setView, explore, setSmoothing, step, ds: DSKEY, model, res: RES, hi, own, pose: { J, Jp, A, LEGS, setPose, parents, jix, WALK_HZ, DUTY } };
+if (HI) hiTiming.ready = performance.now();
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

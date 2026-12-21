@@ -1,0 +1,1170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Motion capture stage</title>
+<meta name="claude:search" content="An interactive 3D viewer that replays markerless motion capture of stick insects and mice on animated meshes: a Holotype network reads the video and returns pose, position and body proportions of a shape model. Pick a recording and a time window from the side list, choose which network tracked it, overlay the 3D labels and the skeleton, scrub the timeline, and for the stick insects swap in or blend the bodies of other species on a shape map. Dark stage with floor dots that move with the treadmill belt, motion and mesh smoothing, solid, wireframe and X-ray views and a millimetre scale bar.">
+<link rel="artifact-thumbnail" href="thumb.png">
+<script>/* the animal comes from the address: #sticks or #sticks/<sequence> shows the stick insects, anything else the mouse */
+if (!/^#sticks(\/|$)/i.test(location.hash)) document.documentElement.classList.add('sp-mice');</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Hanken+Grotesk:wght@400;500;600&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* Layout: a selector rail on the left, a full-bleed 3D stage with readouts laid over it.
+     One dark world by choice (a recording rig at night); the accent --hue follows the animal on stage. */
+  --ink:#0c0f15;
+  --ink-2:#11151d;
+  --ink-3:#1a202c;
+  --rule:rgba(226,232,245,.10);
+  --text:#eef1f7;
+  --muted:#99a2b4;
+  --faint:#6b7488;
+  --hue:#338ced;
+  --display:"Instrument Serif","Iowan Old Style","Palatino Linotype",Georgia,serif;
+  --body:"Hanken Grotesk",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"DM Mono",ui-monospace,"SF Mono",Menlo,monospace;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--ink);color:var(--text);font-family:var(--body);font-size:14px;line-height:1.45;overflow:hidden;-webkit-font-smoothing:antialiased}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+a{color:inherit}
+:focus-visible{outline:2px solid var(--text);outline-offset:2px;border-radius:4px}
+i{font-style:italic}
+
+.app{display:grid;grid-template-columns:minmax(272px,336px) minmax(0,1fr);height:100%}
+
+/* ---------- selector rail ---------- */
+.side{display:flex;flex-direction:column;min-height:0;min-width:0;background:var(--ink-2);border-right:1px solid var(--rule)}
+.intro{padding:20px 20px 14px;display:flex;flex-direction:column;gap:8px}
+.eyebrow{font-family:var(--mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+h1{font-family:var(--display);font-weight:400;font-size:36px;line-height:1;margin:0;letter-spacing:-.01em;text-wrap:balance}
+h1 em{font-style:italic}
+.intro p{margin:0;color:var(--muted);max-width:34ch}
+/* two animals: .sp-s shows only with the stick insects, .sp-m only with the mouse */
+html:not(.sp-mice) .sp-m,html.sp-mice .sp-s{display:none!important}
+.dsw{display:flex;gap:2px;margin-top:6px;padding:3px;background:var(--ink);border:1px solid var(--rule);border-radius:999px}
+.dsw button{flex:1;display:inline-flex;align-items:center;justify-content:center;gap:7px;height:30px;padding:0 10px;border:0;border-radius:999px;background:transparent;color:var(--muted);font-size:13px;white-space:nowrap}
+.dsw button:hover{color:var(--text)}
+.dsw button.on{background:var(--text);color:var(--ink)}
+.find{padding:0 20px 10px;display:flex;flex-direction:column;gap:8px}
+.lab{font-family:var(--mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{display:inline-flex;align-items:center;gap:6px;background:transparent;border:1px solid var(--rule);border-radius:999px;padding:3px 10px 3px 8px;font-size:12px;color:var(--muted)}
+.chip::before{content:"";width:7px;height:7px;border-radius:50%;border:1.5px solid currentColor;flex:none}
+.chip:hover{color:var(--text);border-color:rgba(226,232,245,.25)}
+.chip.on{color:var(--text);background:var(--ink-3);border-color:rgba(226,232,245,.35)}
+.chip.on::before{background:var(--text);border-color:var(--text)}
+.note{margin:0;font-size:12px;color:var(--faint);max-width:40ch;min-height:2.9em}
+.sw{width:8px;height:8px;border-radius:50%;background:var(--c,#9aa3b5);flex:none}
+.list{position:relative;flex:1;min-height:0;overflow-y:auto;border-top:1px solid var(--rule);scrollbar-width:thin;scrollbar-color:#2a3242 transparent}
+.grp-h{position:sticky;top:0;z-index:1;display:flex;align-items:center;gap:8px;padding:8px 20px 6px;background:var(--ink-2);font-size:13px;color:var(--text);border-bottom:1px solid var(--rule)}
+.grp-h .rm{color:var(--muted)}
+.grp-h .n{margin-left:auto;font-family:var(--mono);font-size:11px;color:var(--faint);font-variant-numeric:tabular-nums;white-space:nowrap}
+.row{display:flex;align-items:baseline;gap:10px;width:100%;text-align:left;background:transparent;border:0;border-left:2px solid transparent;padding:6px 20px 6px 34px;color:var(--text)}
+.row .nm{flex:1;min-width:0;font-size:13.5px;color:var(--muted)}
+.row .cd{font-family:var(--mono);font-size:10.5px;color:var(--faint);white-space:nowrap;font-variant-numeric:tabular-nums}
+.row:hover{background:rgba(226,232,245,.05)}
+.row:hover .nm{color:var(--text)}
+.row.on{background:var(--ink-3);border-left-color:var(--c,#9aa3b5)}
+.row.on .nm{color:var(--text)}
+.row.on .cd{color:var(--muted)}
+[hidden]{display:none!important}
+.foot{border-top:1px solid var(--rule);padding:12px 20px 14px;display:flex;flex-direction:column;gap:8px;font-size:12.5px;color:var(--muted)}
+.links{display:flex;flex-wrap:wrap;gap:6px 14px}
+.links a{color:var(--text);text-decoration:none;border-bottom:1px solid rgba(226,232,245,.3);padding-bottom:1px}
+.links a:hover{border-bottom-color:var(--text)}
+details summary{cursor:pointer;color:var(--text);list-style-position:outside}
+details p{margin:8px 0 0;max-width:44ch}
+details[open]{max-height:38vh;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#2a3242 transparent}
+
+/* ---------- stage ---------- */
+.stage{position:relative;min-width:0;min-height:0;overflow:hidden;background:var(--ink);
+  background:radial-gradient(120% 90% at 50% 62%,color-mix(in oklab,var(--hue) 26%,var(--ink)) 0%,color-mix(in oklab,var(--hue) 7%,var(--ink)) 46%,var(--ink) 78%)}
+#gl{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+#gl:active{cursor:grabbing}
+.hud{position:absolute;left:24px;top:20px;right:170px;display:flex;flex-direction:column;gap:6px;pointer-events:none}
+.hud .eyebrow{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.hud .sw{background:var(--hue);width:9px;height:9px;box-shadow:0 0 12px var(--hue)}
+.hud .sep{color:var(--faint)}
+h2{font-family:var(--display);font-weight:400;font-size:clamp(30px,4.6vw,62px);line-height:1.02;margin:0;letter-spacing:-.012em;text-wrap:balance;overflow-wrap:anywhere}
+h2 .rm{font-style:normal;font-size:.62em;color:var(--muted);letter-spacing:0}
+.meta{margin:0;color:var(--muted);font-size:13px;max-width:62ch}
+.meta b{font-weight:500;color:var(--text)}
+.meta .mono{font-family:var(--mono);font-size:12px}
+.swap{animation:swap .42s cubic-bezier(.2,.7,.2,1)}
+@keyframes swap{from{opacity:.25;transform:translateY(7px)}to{opacity:1;transform:none}}
+.corner{position:absolute;right:22px;top:22px;display:flex;flex-direction:column;align-items:flex-end;gap:12px;pointer-events:none}
+.count{font-family:var(--mono);font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;text-align:right}
+.count b{font-weight:500;color:var(--text);font-size:15px}
+.scale{display:flex;flex-direction:column;align-items:flex-end;gap:4px;font-family:var(--mono);font-size:11px;color:var(--muted)}
+.scale .bar{height:5px;border:1px solid var(--text);border-top:0;min-width:8px}
+.scale .grid{color:var(--faint)}
+.legend{display:flex;flex-direction:column;align-items:flex-end;gap:3px;font-family:var(--mono);font-size:11px;color:var(--muted)}
+.legend span{display:inline-flex;align-items:center;gap:7px}
+.legend .k-lab::after{content:"";width:9px;height:9px;border-radius:50%;border:2px solid #fff}
+.legend .k-net::after{content:"";width:9px;height:9px;border-radius:50%;background:var(--hue)}
+
+.tools{position:absolute;right:18px;bottom:86px;width:260px;display:flex;flex-direction:column;gap:10px;padding:12px;background:rgba(12,15,21,.72);border:1px solid var(--rule);border-radius:12px;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.tools-h{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-family:var(--mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.tools-h .lit{display:inline-flex;align-items:center;gap:6px;text-transform:none;letter-spacing:0;color:var(--text)}
+.tools-h .lit .sw{background:var(--hue)}
+.map-wrap{position:relative}
+#map{display:block;width:100%;height:176px;border-radius:8px;background:rgba(226,232,245,.035);touch-action:none;cursor:crosshair}
+.tip{position:absolute;z-index:3;pointer-events:none;background:#000;border:1px solid var(--rule);border-radius:6px;padding:4px 8px;font-size:12px;white-space:nowrap;transform:translate(-50%,-130%)}
+.hint{margin:0;font-size:11.5px;color:var(--faint)}
+.back{align-self:flex-start;height:28px;padding:0 12px;border-radius:999px;border:1px solid var(--rule);background:transparent;color:var(--text);font-size:12px}
+.back:hover{border-color:rgba(226,232,245,.35);background:rgba(226,232,245,.06)}
+.back:disabled{color:var(--faint);cursor:default;border-color:var(--rule);background:transparent}
+.sec{display:flex;flex-direction:column;gap:10px}
+.sec+.sec{border-top:1px solid var(--rule);padding-top:10px}
+html.sp-mice .sec+.sec{border-top:0;padding-top:0}
+.ctl{display:grid;grid-template-columns:46px minmax(0,1fr) auto;align-items:center;gap:8px;font-size:12.5px;color:var(--muted)}
+.ctl output{font-family:var(--mono);font-size:11px;color:var(--text);min-width:56px;text-align:right;white-space:nowrap}
+.ctl input[type=range]{width:100%;height:18px;margin:0;accent-color:var(--hue);cursor:pointer}
+.ctl input[type=range]:disabled{opacity:.35;cursor:default}
+.mini{grid-column:2/4;display:flex;gap:2px;padding:2px;background:rgba(226,232,245,.06);border-radius:999px}
+.mini button{flex:1;height:24px;padding:0 4px;border:0;border-radius:999px;background:transparent;color:var(--muted);font-size:11.5px}
+.mini button:hover{color:var(--text)}
+.mini button.on{background:var(--text);color:var(--ink)}
+.tools .tog{align-self:flex-start;height:28px;padding:0 10px 0 4px;font-size:12.5px}
+
+.dock{position:absolute;left:0;right:0;bottom:14px;display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px 14px;padding:0 16px;pointer-events:none}
+.dock>*{pointer-events:auto}
+.pill{display:flex;align-items:center;gap:2px;padding:4px;background:rgba(12,15,21,.72);border:1px solid var(--rule);border-radius:999px;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.ic{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;border:0;background:transparent;color:var(--muted)}
+.ic:hover{color:var(--text);background:rgba(226,232,245,.08)}
+.ic.play{width:42px;height:42px;background:var(--text);color:var(--ink);margin:0 4px}
+.ic.play:hover{background:#fff;color:#000}
+.txt{height:34px;min-width:44px;padding:0 10px;border-radius:999px;border:0;background:transparent;color:var(--muted);font-family:var(--mono);font-size:12px}
+.txt:hover{color:var(--text);background:rgba(226,232,245,.08)}
+.seg button,.tog{height:34px;padding:0 14px;border-radius:999px;border:0;background:transparent;color:var(--muted);font-size:13px;white-space:nowrap}
+.seg button:hover,.tog:hover{color:var(--text)}
+.seg button.on{background:var(--text);color:var(--ink)}
+.tog{display:inline-flex;align-items:center;gap:7px}
+.tog::before{content:"";width:8px;height:8px;border-radius:50%;border:1.5px solid currentColor}
+.tog.on{color:var(--text)}
+.tog.on::before{background:var(--hue);border-color:var(--hue);box-shadow:0 0 8px var(--hue)}
+.only-narrow,.short{display:none}
+.track{position:absolute;left:0;right:0;bottom:0;height:14px;cursor:ew-resize;touch-action:none}
+.track::before{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;background:rgba(226,232,245,.10)}
+.fill{position:absolute;left:0;bottom:0;height:3px;width:0;background:var(--hue);box-shadow:0 0 10px var(--hue)}
+.veil{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:24px;color:var(--muted);font-family:var(--mono);font-size:12px;letter-spacing:.06em;pointer-events:none}
+.veil.err{color:var(--text);pointer-events:auto;font-family:var(--body);font-size:14px;letter-spacing:0}
+.veil.soft{place-items:end center;padding-bottom:96px}
+
+@media (max-width:1040px){
+  .only-narrow{display:inline-flex}
+  .tools{display:none;top:16px;bottom:auto;right:12px;width:min(260px,calc(100% - 24px))}
+  .tools.open{display:flex;z-index:4}
+  .tools .hint{display:none}
+  #map{height:150px}
+}
+@media (max-height:720px){.tools .hint{display:none}#map{height:140px}}
+@media (max-width:820px){
+  .app{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,57%) minmax(0,43%)}
+  .stage{order:-1}
+  .side{border-right:0;border-top:1px solid var(--rule)}
+  .intro{padding:10px 16px 6px}
+  .intro .eyebrow,.intro p,.foot details,.note,.lab,.long,.legend{display:none}
+  .short{display:inline}
+  h1{font-size:22px}
+  .find{padding:0 0 8px;gap:8px}
+  .intro{flex-direction:row;align-items:center;justify-content:space-between;gap:10px}
+  .dsw{margin:0;flex:none}
+  .dsw button{height:28px;padding:0 11px;font-size:12.5px}
+  .chips{flex-wrap:nowrap;overflow-x:auto;padding:0 16px;scrollbar-width:none}
+  .chips::-webkit-scrollbar{display:none}
+  .chip{flex:none}
+  .grp-h{padding:7px 16px 5px}
+  .row{padding:6px 16px 6px 30px}
+  .foot{flex-direction:row;flex-wrap:wrap;gap:4px 12px;font-size:11.5px;padding:7px 16px 8px}
+  .hud{left:16px;top:14px;right:104px}
+  .corner{right:14px;top:14px}
+  .meta{font-size:12px}
+  .meta .l2,.scale .grid{display:none}
+  .dock{gap:6px;padding:0 8px;bottom:12px}
+  .seg button,.tog{padding:0 9px;font-size:12.5px;height:32px}
+  .tog{gap:6px}
+  .ic{width:32px;height:32px}.ic.play{width:38px;height:38px}
+}
+@media (prefers-reduced-motion:reduce){.swap{animation:none}}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="side">
+    <div class="intro">
+      <div class="eyebrow">Holotype / markerless motion capture</div>
+      <h1>Motion <em>capture</em> stage</h1>
+      <p class="sp-s">Six stick insects on a treadmill. A network watched the video and returned every pose; here the shape model’s mesh replays them.</p>
+      <p class="sp-m">Two mice: one exploring an arena, one running on a ball with its head held still. A network watched the cameras and returned every pose; here the mouse model’s mesh replays them.</p>
+      <div class="dsw" id="dsw" role="group" aria-label="Animal">
+        <button type="button" data-sp="sticks">Stick insects</button>
+        <button type="button" data-sp="mice">Mouse</button>
+      </div>
+    </div>
+    <div class="find">
+      <div class="lab" id="lab-net">Tracked by</div>
+      <div class="chips" id="chips" role="group" aria-labelledby="lab-net"></div>
+      <p class="note" id="net-note">&nbsp;</p>
+    </div>
+    <div class="list" id="list" role="listbox" aria-label="Sequences"></div>
+    <div class="foot">
+      <details>
+        <summary>What am I looking at?</summary>
+        <p class="sp-s">Each sequence is eight seconds of a stick insect walking or resting on a treadmill, filmed by five cameras at 75 frames per second. A network trained with Holotype reads the frames and returns, for every frame, the joint angles, the position and the proportions of one mesh: the stick-insect shape model with 55 joints. Nothing is animated by hand; the mesh replays those numbers at real speed.</p>
+        <p class="sp-s">Turn on <b>Labels</b> to see the triangulated key points the network is scored against (rings) next to its own joints (dots). The distance in the header is the mean gap between the two. The ground is tilted like the plane through the labelled foot tips of the whole recording, which sets “up”, and lies where the feet of this sequence stand.</p>
+        <p class="sp-s">The insects walk on a <b>treadmill</b>, so they stay in view while the belt runs under them. The floor dots are drawn on the belt: they move as the labelled feet that stand on it move, so a foot on the ground should stay on its dot.</p>
+        <p class="sp-s"><b>Smoothing</b> is for the eye. Motion smoothing averages every pose with its neighbours over the number of frames you set, and the position of the animal over two more; set it to off for the network’s raw output, which is what the distance in the header is measured on. Mesh smoothing evens out creases where the skin folds at a joint and leaves a body at rest as it is.</p>
+        <p class="sp-s">The <b>body map</b> puts the same motion on another body: the registered body of one of the six recordings, or a blend. Those bodies come from the shape model alone. The motion was measured on a different animal, so feet can slide.</p>
+        <p class="sp-m">The first recording is a mouse moving freely in an arena, filmed by twelve cameras: 12.5 seconds per sequence, shown at 24 frames per second (every fifth frame of the recording). The second is a mouse that runs on a ball while its head is held still, filmed by six cameras: 10 seconds per sequence at the recording’s full 111 frames per second; the ball is not drawn. The networks were trained on every 20th frame of that recording, so 19 of every 20 frames shown here are new to them. A network trained with Holotype reads the frames and returns, for every frame, the joint angles, the position and the proportions of one mesh: the mouse model with 51 joints. Nothing is animated by hand; the mesh replays those numbers at real speed.</p>
+        <p class="sp-m">Turn on <b>Labels</b> to see the triangulated key points the network is scored against (rings) next to its own joints (dots). The distance in the header is the mean gap between the two. The ground is tilted like the plane through the labelled foot tips of the whole recording, which sets “up”, and lies where the feet of this sequence stand. Where the mesh dips below it, the model’s feet are thicker than the animal’s.</p>
+        <p class="sp-m"><b>Stiff hind feet.</b> The model’s ankle has no label of its own. In the arena recording the network puts it under the floor and folds the foot back up to the labelled toes, which wrings the skin of the foot. With stiff hind feet on, each hind foot is drawn as one piece in its rest shape, laid on the two tracked foot joints, and the lower leg is drawn to its heel. Only the mesh changes: the joints that Skeleton shows, and the distance in the header, are the network’s own.</p>
+        <p class="sp-m"><b>Smoothing</b> is for the eye. Motion smoothing averages every pose with its neighbours over the number of frames you set; set it to off for the network’s raw output, which is what the distance in the header is measured on. Mesh smoothing evens out creases where the skin folds at a joint and leaves a body at rest as it is.</p>
+      </details>
+      <div>Tracked and replayed with Holotype.<span class="long"> Recordings: stick insects on a treadmill, five cameras; a mouse in an arena, twelve cameras; a head-fixed mouse on a ball, six cameras.</span></div>
+    </div>
+  </aside>
+
+  <main class="stage" id="stage">
+    <canvas id="gl" aria-label="3D view of the animal. Drag to turn it, scroll or pinch to zoom."></canvas>
+    <div class="veil" id="veil">LOADING</div>
+    <div class="hud" id="hud">
+      <div class="eyebrow"><span class="sw"></span><span id="h-sub">&nbsp;</span><span class="sep">/</span><span id="h-net">&nbsp;</span></div>
+      <h2 id="h-name">&nbsp;</h2>
+      <p class="meta" id="h-meta">&nbsp;</p>
+    </div>
+    <div class="corner">
+      <div class="count"><b id="c-i">0000</b> / <span id="c-n">0</span><br><span id="c-t">0.00 s</span></div>
+      <div class="scale" aria-hidden="true"><div class="bar" id="sb"></div><span id="sb-l">1 mm</span><span class="grid" id="sb-g">&nbsp;</span></div>
+      <div class="legend" id="lg" hidden aria-hidden="true"><span class="k-lab">3D label</span><span class="k-net">network</span></div>
+    </div>
+
+    <div class="tools" id="tools">
+      <div class="sec sp-s">
+        <div class="tools-h"><span>Body</span><span class="lit"><span class="sw"></span><span id="m-lit">&nbsp;</span></span></div>
+        <div class="map-wrap">
+          <canvas id="map" aria-label="Map of the six registered bodies by their first two shape components"></canvas>
+          <div class="tip" id="tip" hidden></div>
+        </div>
+        <p class="hint">Each dot is the registered body of one recording. Click a dot to put that body on this motion, or drag across the map to blend bodies.</p>
+        <button type="button" class="back" id="b-back" disabled>Back to the tracked body</button>
+      </div>
+      <div class="sec">
+        <div class="tools-h"><span>Smoothing</span></div>
+        <label class="ctl" for="r-msm" title="Average every pose with its neighbours over this many frames. Off shows the network’s raw output."><span>Motion</span><input type="range" id="r-msm" min="1" max="5" step="1" value="2"><output id="o-msm" for="r-msm">2 frames</output></label>
+        <div class="ctl" title="Even out creases where the skin folds at a joint. A body at rest is left as it is."><span id="l-mesh">Mesh</span><div class="mini" id="seg-mesh" role="group" aria-labelledby="l-mesh"><button type="button" data-ms="0" aria-pressed="false">Off</button><button type="button" data-ms="1" aria-pressed="false">Light</button><button type="button" data-ms="2" class="on" aria-pressed="true">Medium</button><button type="button" data-ms="3" aria-pressed="false">Strong</button></div></div>
+        <button type="button" class="tog sp-m" id="t-feet" aria-pressed="false" title="Draw each hind foot as one piece in its rest shape, laid on the two tracked foot joints. Off shows the feet exactly as the network returned them.">Stiff hind feet</button>
+      </div>
+    </div>
+
+    <div class="dock">
+      <div class="pill">
+        <button class="ic" id="b-prev" aria-label="Previous sequence"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M3 3h1.6v10H3zM13 3v10L5.6 8z"/></svg></button>
+        <button class="ic play" id="b-play" aria-label="Pause"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path id="p-ico" d="M4 3h3v10H4zM9 3h3v10H9z"/></svg></button>
+        <button class="ic" id="b-next" aria-label="Next sequence"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M11.4 3H13v10h-1.6zM3 3v10l7.4-5z"/></svg></button>
+        <button class="txt" id="b-speed" aria-label="Playback speed">1×</button>
+      </div>
+      <div class="pill seg" id="seg" role="group" aria-label="View">
+        <button data-view="solid" class="on" aria-pressed="true">Solid</button>
+        <button data-view="wire" aria-pressed="false">Wire<span class="long">frame</span></button>
+        <button data-view="xray" aria-pressed="false">X-ray</button>
+      </div>
+      <div class="pill">
+        <button class="tog" id="t-labels" aria-pressed="false" title="Show the triangulated 3D key points the network is scored against">Labels</button>
+        <button class="tog" id="t-skel" aria-pressed="false" title="Show the joints and bones the network returned">Skeleton</button>
+        <button class="tog" id="t-raw" aria-pressed="false" title="Use the proportions the network gave for every single frame. Off: one set of proportions for the whole sequence."><span class="long">Per-frame shape</span><span class="short">Raw</span></button>
+        <button class="tog only-narrow" id="t-tools" aria-pressed="false">Options</button>
+      </div>
+    </div>
+    <div class="track" id="track" role="slider" aria-label="Time in the sequence" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" tabindex="0"><div class="fill" id="fill"></div></div>
+  </main>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.147.0/three.min.js"></script>
+<script>
+(async function () {
+'use strict';
+const $ = s => document.querySelector(s);
+const veil = $('#veil');
+function fail(msg) { veil.hidden = false; veil.className = 'veil err'; veil.textContent = msg; }
+if (!window.THREE) { fail('The 3D library did not load. Check your connection and reload the page.'); return; }
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+/* ------------------------------------------------------------------ data */
+/* Two animals, one viewer. The animal is read from the address (#sticks... or #mice..., the mouse without one) and
+   the switch reloads the page. */
+const spOf = h => /^#?sticks(\/|$)/i.test(h || '') ? 'sticks' : 'mice';
+const SP = spOf(location.hash);
+let switching = false;
+function switchTo(sp) {
+  if (sp === SP || switching) return;
+  switching = true; veil.hidden = false; veil.className = 'veil'; veil.textContent = 'LOADING';
+  try { location.replace('#' + sp); } catch (e) { /* the address is a convenience only */ }
+  location.reload();
+}
+document.querySelectorAll('#dsw button').forEach(b => { const on = b.dataset.sp === SP; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+$('#dsw').addEventListener('click', e => { const b = e.target.closest('button'); if (b) switchTo(b.dataset.sp); });
+
+const get = async f => { const r = await fetch(f); if (!r.ok) throw new Error(f + ' ' + r.status); return r.json(); };
+let model, man;
+try { [model, man] = await Promise.all([get(SP + '/model.json'), get(SP + '/clips.json')]); }
+catch (e) { fail('The motion data did not load (' + e.message + '). Reload the page to try again.'); return; }
+
+function b64(s) { const bin = atob(s), n = bin.length, u = new Uint8Array(n); for (let i = 0; i < n; i++) u[i] = bin.charCodeAt(i); return u; }
+const i16 = s => new Int16Array(b64(s).buffer), u16 = s => new Uint16Array(b64(s).buffer), f32 = s => new Float32Array(b64(s).buffer), i8 = s => new Int8Array(b64(s).buffer);
+const NV = model.n_verts, N3 = NV * 3, K = model.n_pc, NJ = model.joint_names.length, NJ3 = NJ * 3, STATIC = model.static_joints, FIT = model.fit;
+const mean = new Float32Array(N3), dirs = new Float32Array(K * N3);
+{
+  const q = i16(model.mean_i16), s = model.mean_scale / 32767;
+  for (let i = 0; i < N3; i++) mean[i] = q[i] * s;
+  const d = i16(model.dirs_i16);
+  for (let k = 0; k < K; k++) { const sk = model.dir_scale[k] / 32767, o = k * N3; for (let i = 0; i < N3; i++) dirs[o + i] = d[o + i] * sk; }
+}
+const faces = u16(model.faces_u16), NF = faces.length / 3;
+const skinJ = b64(model.skin_joint_u8);
+const skinW = Float32Array.from(u16(model.skin_weight_u16), v => v / 65535);
+const parents = model.joint_parents;
+/* joint centres: fixed for the mouse; for the stick insects a linear function of the shape (regressed from the mesh) */
+const J0 = new Float64Array(NJ3), Jd = new Float64Array(K * NJ3);
+(STATIC ? model.J : model.J_mean).forEach((p, j) => J0.set(p, j * 3));
+if (!STATIC) model.J_dirs.forEach((jk, k) => jk.forEach((p, j) => Jd.set(p, (k * NJ + j) * 3)));
+const jreg = STATIC ? null : { ptr: model.jreg.ptr, idx: u16(model.jreg.idx_u16), w: f32(model.jreg.w_f32) };
+/* the shape model's own limb proportions: scale = 1 + scaledirs . betas, offset = transdirs . betas * factor */
+const SD = new Float64Array(K * NJ3), TD = new Float64Array(K * NJ3), HAS_DIRS = !!model.scaledirs;
+if (HAS_DIRS) for (let k = 0; k < K; k++) for (let j = 0; j < NJ; j++) for (let c = 0; c < 3; c++) { SD[(k * NJ + j) * 3 + c] = model.scaledirs[k][j][c]; TD[(k * NJ + j) * 3 + c] = model.transdirs[k][j][c]; }
+const FEET = model.feet, HEAD = model.head, TAIL = model.tail;
+
+/* unique edges (wireframe) */
+const edgeSet = new Set();
+for (let f = 0; f < NF; f++) for (let e = 0; e < 3; e++) { const a = faces[f * 3 + e], b = faces[f * 3 + (e + 1) % 3]; edgeSet.add(a < b ? a * 65536 + b : b * 65536 + a); }
+const NE = edgeSet.size, edges = new Uint16Array(NE * 2);
+{ let i = 0; for (const k of edgeSet) { edges[i++] = Math.floor(k / 65536); edges[i++] = k % 65536; } }
+
+/* sequences: one per recording and time window; each exists once per network */
+const sessions = man.sessions, nets = man.models, netBy = Object.fromEntries(nets.map(n => [n.key, n]));
+const seqs = [];
+sessions.forEach((se, si) => { se.color = new THREE.Color(se.col); se.windows.forEach(w => { seqs.push({ i: seqs.length, se, si, w, slug: SP + '/' + w.id }); }); });
+if (!seqs.length) { fail('There is no sequence to show yet.'); return; }
+const bodies = model.bodies || [];
+bodies.forEach((b, i) => { b.i = i; b.beta = Float32Array.from(b.betas); b.color = new THREE.Color(b.col); });
+const fmtMM = mm => (mm >= 10 ? mm.toFixed(1) : mm.toFixed(2)) + ' mm';
+
+function decodeClip(c) {
+  const n = c.n, aa = i16(c.pose_i16), ps = c.pose_scale / 32767, Q = new Float32Array(n * NJ * 4);
+  for (let t = 0; t < n; t++) for (let j = 0; j < NJ; j++) {
+    const o = (t * NJ + j) * 3, x = aa[o] * ps, y = aa[o + 1] * ps, z = aa[o + 2] * ps, ang = Math.hypot(x, y, z), q = (t * NJ + j) * 4;
+    let w = 1, k = 0.5; if (ang > 1e-9) { w = Math.cos(ang / 2); k = Math.sin(ang / 2) / ang; }
+    let qx = x * k, qy = y * k, qz = z * k;
+    if (t) { const p = q - NJ * 4; if (Q[p] * w + Q[p + 1] * qx + Q[p + 2] * qy + Q[p + 3] * qz < 0) { w = -w; qx = -qx; qy = -qy; qz = -qz; } }   // same hemisphere as the frame before
+    Q[q] = w; Q[q + 1] = qx; Q[q + 2] = qy; Q[q + 3] = qz;
+  }
+  const flat = a => { const o = new Float64Array(NJ3); a.forEach((p, j) => o.set(p, j * 3)); return o; };
+  return { n, fps: c.fps, dur: n / c.fps, interp: c.fps >= model.interp_min_fps, Q, tr: f32(c.tr_f32), ms: f32(c.ms_f32), msMean: c.ms_mean, betas: Float32Array.from(c.betas),
+    logs: flat(c.logs), jt: flat(c.jt), logsD: i8(c.logs_d8), logsDs: c.logs_dscale / 127, jtD: c.jt_d8 ? i8(c.jt_d8) : null, jtDs: (c.jt_dscale || 0) / 127, tipLow: null };
+}
+function decodeLabels(l) {
+  const q = i16(l.pos_i16), s = l.scale / 32766, pos = new Float32Array(q.length);
+  for (let i = 0; i < q.length; i += 3) { if (q[i] === -32768) { pos[i] = pos[i + 1] = pos[i + 2] = NaN; } else { pos[i] = q[i] * s; pos[i + 1] = q[i + 1] * s; pos[i + 2] = q[i + 2] * s; } }
+  return { n: l.n, joints: l.joints, nl: l.joints.length, pos, belt: l.belt_f32 ? f32(l.belt_f32) : null };
+}
+const clipCache = new Map(), labCache = new Map();
+const cached = (map, file, dec) => { if (!map.has(file)) map.set(file, get(SP + '/' + file).then(dec).catch(e => { map.delete(file); throw e; })); return map.get(file); };
+
+/* ------------------------------------------------------------------ scene */
+const stage = $('#stage'), canvas = $('#gl');
+let renderer;
+try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' }); }
+catch (e) { fail('This browser could not start WebGL, which the 3D view needs.'); return; }
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.setClearColor(0x000000, 0);
+renderer.outputEncoding = THREE.sRGBEncoding;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.1;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+const scene = new THREE.Scene();
+const FOV = 28, camera = new THREE.PerspectiveCamera(FOV, 1, 0.05, 80);
+
+/* studio environment: a dark room with soft boxes, baked into a reflection map */
+{
+  const env = new THREE.Scene();
+  env.add(new THREE.Mesh(new THREE.BoxGeometry(12, 12, 12), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.012, 0.014, 0.02), side: THREE.BackSide })));
+  const panel = (w, h, pos, look, r, g, b) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(r, g, b), side: THREE.DoubleSide, toneMapped: false })); m.position.set(...pos); m.lookAt(...look); env.add(m); };
+  panel(7, 5, [0, 5.6, 1], [0, 0, 0], 9, 9.4, 10);          // top soft box
+  panel(2.2, 7, [-5.6, 1.5, 0.5], [0, 0, 0], 5, 6.4, 9);     // cool side strip
+  panel(2.2, 7, [5.6, 1.0, -1.5], [0, 0, 0], 9, 6.2, 3.6);   // warm side strip
+  panel(8, 1.2, [0, 0.6, -5.6], [0, 0.5, 0], 6, 6, 6.5);     // back rim strip
+  panel(5, 2, [0, -1.5, 5.6], [0, 0, 0], 1.2, 1.3, 1.6);     // low front fill
+  const pm = new THREE.PMREMGenerator(renderer);
+  scene.environment = pm.fromScene(env, 0.035).texture;
+  pm.dispose();
+}
+const key = new THREE.DirectionalLight(0xffffff, 0.85);
+key.castShadow = true;
+key.shadow.mapSize.set(2048, 2048); key.shadow.bias = -0.0004; key.shadow.normalBias = 0.012; key.shadow.radius = 5;
+Object.assign(key.shadow.camera, { left: -2.6, right: 2.6, top: 2.6, bottom: -2.6, near: 0.5, far: 14 });
+const rim = new THREE.DirectionalLight(0xffffff, 3.2), rim2 = new THREE.DirectionalLight(0xffffff, 0.9);
+scene.add(key, key.target, rim, rim.target, rim2, rim2.target, new THREE.HemisphereLight(0xc9d8ff, 0x0b0d14, 0.12));
+
+const geo = new THREE.BufferGeometry();
+const posed = new Float32Array(N3), normals = new Float32Array(N3), rest = new Float32Array(N3), lbs = new Float32Array(N3);
+const posAttr = new THREE.BufferAttribute(posed, 3), nrmAttr = new THREE.BufferAttribute(normals, 3);
+posAttr.setUsage(THREE.DynamicDrawUsage); nrmAttr.setUsage(THREE.DynamicDrawUsage);
+geo.setAttribute('position', posAttr); geo.setAttribute('normal', nrmAttr);
+geo.setIndex(new THREE.BufferAttribute(faces, 1));
+const wireGeo = new THREE.BufferGeometry();
+wireGeo.setAttribute('position', posAttr); wireGeo.setIndex(new THREE.BufferAttribute(edges, 1));
+
+const matSolid = SP === 'mice'
+  ? new THREE.MeshPhysicalMaterial({ color: 0x222222, roughness: 0.62, metalness: 0.0, sheen: 1, sheenRoughness: 0.5, sheenColor: new THREE.Color(0.5, 0.5, 0.5), envMapIntensity: 0.7 })
+  : new THREE.MeshPhysicalMaterial({ color: 0x222222, roughness: 0.3, metalness: 0.38, clearcoat: 1, clearcoatRoughness: 0.12, envMapIntensity: 1.05, iridescence: 0.3, iridescenceIOR: 1.6, iridescenceThicknessRange: [180, 420] });
+const matBody = new THREE.MeshStandardMaterial({ color: 0x06080c, roughness: 0.55, metalness: 0.3, envMapIntensity: 0.55, polygonOffset: true, polygonOffsetFactor: 1.5, polygonOffsetUnits: 2 });
+const matXray = new THREE.ShaderMaterial({
+  uniforms: { uColor: { value: new THREE.Color(1, 1, 1) } },
+  vertexShader: 'varying vec3 vN;varying vec3 vV;void main(){vec4 mv=modelViewMatrix*vec4(position,1.0);vN=normalize(normalMatrix*normal);vV=normalize(-mv.xyz);gl_Position=projectionMatrix*mv;}',
+  fragmentShader: 'uniform vec3 uColor;varying vec3 vN;varying vec3 vV;void main(){float f=1.0-abs(dot(normalize(vN),normalize(vV)));float a=pow(f,1.7)*0.95+0.035;gl_FragColor=vec4(uColor,a);}',
+  transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending
+});
+const matWire = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.92, toneMapped: false });
+const mesh = new THREE.Mesh(geo, matSolid); mesh.castShadow = true; mesh.frustumCulled = false;
+const wire = new THREE.LineSegments(wireGeo, matWire); wire.frustumCulled = false; wire.visible = false;
+scene.add(mesh, wire);
+
+/* overlays: the network's joints and bones, the 3D labels, and a line from every label to its joint */
+function disc(ring) {
+  const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d');
+  x.lineWidth = ring ? 15 : 5; x.strokeStyle = 'rgba(6,8,12,0.9)'; x.beginPath(); x.arc(32, 32, ring ? 20 : 22, 0, 6.2832); x.stroke();
+  if (ring) { x.lineWidth = 8; x.strokeStyle = '#fff'; x.beginPath(); x.arc(32, 32, 20, 0, 6.2832); x.stroke(); }
+  else { x.fillStyle = '#fff'; x.beginPath(); x.arc(32, 32, 20, 0, 6.2832); x.fill(); }
+  return new THREE.CanvasTexture(c);
+}
+const overlay = (o, order) => { o.frustumCulled = false; o.renderOrder = order; o.visible = false; scene.add(o); return o; };
+const dyn = (n, size) => { const a = new THREE.BufferAttribute(new Float32Array(n * size), size); a.setUsage(THREE.DynamicDrawUsage); return a; };
+const jPos = dyn(NJ, 3), bonePos = dyn((NJ - 1) * 2, 3), labPos = dyn(NJ, 3), errPos = dyn(NJ * 2, 3);
+const mkGeo = a => { const g = new THREE.BufferGeometry(); g.setAttribute('position', a); return g; };
+const ovOpt = { transparent: true, depthTest: false, depthWrite: false, toneMapped: false };
+const matBone = new THREE.LineBasicMaterial(Object.assign({ color: 0xffffff, opacity: 0.85 }, ovOpt));
+const matJoint = new THREE.PointsMaterial(Object.assign({ size: 8, sizeAttenuation: false, map: disc(false), color: 0xffffff }, ovOpt));
+const matErr = new THREE.LineBasicMaterial(Object.assign({ color: 0xffffff, opacity: 0.75 }, ovOpt));
+const matLab = new THREE.PointsMaterial(Object.assign({ size: 11, sizeAttenuation: false, map: disc(true), color: 0xffffff }, ovOpt));
+const boneLines = overlay(new THREE.LineSegments(mkGeo(bonePos), matBone), 3);
+const jointPts = overlay(new THREE.Points(mkGeo(jPos), matJoint), 4);
+const errLines = overlay(new THREE.LineSegments(mkGeo(errPos), matErr), 5);
+const labPts = overlay(new THREE.Points(mkGeo(labPos), matLab), 6);
+
+const floorMat = new THREE.ShaderMaterial({
+  uniforms: { uColor: { value: new THREE.Color(1, 1, 1) }, uCenter: { value: new THREE.Vector2() }, uStep: { value: 0.17 }, uBelt: { value: new THREE.Vector2() } },
+  vertexShader: 'varying vec2 vP;void main(){vec4 w=modelMatrix*vec4(position,1.0);vP=w.xz;gl_Position=projectionMatrix*viewMatrix*w;}',
+  fragmentShader: 'uniform vec3 uColor;uniform vec2 uCenter;uniform vec2 uBelt;uniform float uStep;varying vec2 vP;void main(){float r=length(vP-uCenter);vec2 c=fract((vP-uBelt)/uStep)-0.5;float d=length(c)*uStep;float dotm=1.0-smoothstep(0.0045,0.0105,d);float fade=smoothstep(3.0,0.4,r);gl_FragColor=vec4(uColor,dotm*fade*0.5);}',
+  transparent: true, depthWrite: false
+});
+const floor = new THREE.Mesh(new THREE.CircleGeometry(3.2, 48), floorMat); floor.rotation.x = -Math.PI / 2; floor.position.y = -0.002; floor.frustumCulled = false;
+const shadowMat = new THREE.ShadowMaterial({ opacity: 0.5 });
+const shadow = new THREE.Mesh(new THREE.PlaneGeometry(9, 9), shadowMat); shadow.rotation.x = -Math.PI / 2; shadow.position.y = -0.001; shadow.receiveShadow = true;
+scene.add(floor, shadow);
+
+/* ------------------------------------------------------------------ state */
+const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const S = {
+  seq: -1, net: nets[0].key, clip: null, lab: null, t: 0, playing: !reduce, speed: 1, scrub: false,
+  view: 'solid', labels: false, skel: false, raw: false,
+  msm: 2, mesh: 2, feet: false,   // motion smoothing (frames; 1 = off), mesh smoothing (0 off .. 3 strong), stiff hind feet
+  theta: 0.65, phi: 0.36, zoom: 1, spin: !reduce, lastTouch: -1e9, tx: 0, tz: 0, ty: 0, kk: 1,
+  hue: new THREE.Color(sessions[0].col), hueTo: new THREE.Color(sessions[0].col)
+};
+let mapDirty = true, hueDirty = true, restVersion = 0;
+
+/* ------------------------------------------------------------------ body: shape, limb proportions, size */
+/* A body is: shape coefficients (betas), per-joint log scales and offsets, and its size (metres per model unit).
+   "Tracked" is what the network returned for the sequence on stage. The others come from the shape model alone. */
+const newBody = () => ({ betas: new Float32Array(K), logS: new Float64Array(NJ3), jt: new Float64Array(NJ3), size: 1, dy: 0 });
+const B = { mode: 'tracked', reg: -1, cur: newBody(), to: newBody(), settled: false, restFor: null };
+const Jcur = new Float64Array(NJ3), tJ = new Float64Array(NJ3), tS = new Float64Array(NJ3), tT = new Float64Array(NJ3);
+const Rl = new Float64Array(NJ * 9), Gr = new Float64Array(NJ * 9), Gp = new Float64Array(NJ3), A = new Float64Array(NJ * 12);
+const tR = new Float64Array(NJ * 9), tGr = new Float64Array(NJ * 9), tGp = new Float64Array(NJ3);
+const curS = new Float64Array(NJ3), curT = new Float64Array(NJ3), curLog = new Float64Array(NJ3), curJt = new Float64Array(NJ3);
+for (let j = 0; j < NJ; j++) { tR[j * 9] = tR[j * 9 + 4] = tR[j * 9 + 8] = 1; }
+const IDR = tR.slice();
+/* The mouse's hind feet, drawn stiff. The ankle pivot of the mouse model has no label of its own. In the arena
+   recording the network places it under the floor and folds the foot back up to the labelled mid-foot and toe, which
+   wrings the skin of the foot. For display each hind foot can be drawn as one piece in its rest shape: laid on the two
+   tracked foot joints (mid-foot M, toe T), rolled about them so that the knee stays on the side it has at rest, and
+   the lower leg re-aimed from the knee to the heel this gives. Only the mesh changes; the joints shown and scored are
+   the network's. Each leg in model.hind is [knee pivot, ankle pivot, mid-foot, toe]. */
+const HIND = model.hind || [], hindRest = HIND.map(() => new Float64Array(10)), Lf = new Float64Array(9), Mk = new Float64Array(9), ANCHOR_EXTRA = model.anchor_extra || 0;
+function hindFrames() {   // the frame [toe direction, normal of the plane through the knee, their cross product] at rest
+  HIND.forEach((h, i) => {
+    const k3 = h[0] * 3, m3 = h[2] * 3, t3 = h[3] * 3, F = hindRest[i];
+    let ex = Jcur[t3] - Jcur[m3], ey = Jcur[t3 + 1] - Jcur[m3 + 1], ez = Jcur[t3 + 2] - Jcur[m3 + 2]; const l = Math.hypot(ex, ey, ez); ex /= l; ey /= l; ez /= l;
+    const rx = Jcur[k3] - Jcur[m3], ry = Jcur[k3 + 1] - Jcur[m3 + 1], rz = Jcur[k3 + 2] - Jcur[m3 + 2];
+    let nx = ey * rz - ez * ry, ny = ez * rx - ex * rz, nz = ex * ry - ey * rx; const nl = Math.hypot(nx, ny, nz); nx /= nl; ny /= nl; nz /= nl;
+    F[0] = ex; F[1] = ey; F[2] = ez; F[3] = nx; F[4] = ny; F[5] = nz; F[6] = ey * nz - ez * ny; F[7] = ez * nx - ex * nz; F[8] = ex * ny - ey * nx; F[9] = l;
+  });
+}
+function stiffFeet() {   // rewrites the global transforms (Gr, Gp) of the lower leg and the three foot joints
+  for (let i = 0; i < HIND.length; i++) {
+    const h = HIND[i], k3 = h[0] * 3, a3 = h[1] * 3, m3 = h[2] * 3, t3 = h[3] * 3, F = hindRest[i];
+    let ex = Gp[t3] - Gp[m3], ey = Gp[t3 + 1] - Gp[m3 + 1], ez = Gp[t3 + 2] - Gp[m3 + 2]; const l = Math.hypot(ex, ey, ez); if (l < 1e-9) continue;
+    ex /= l; ey /= l; ez /= l;
+    const rx = Gp[k3] - Gp[m3], ry = Gp[k3 + 1] - Gp[m3 + 1], rz = Gp[k3 + 2] - Gp[m3 + 2];
+    let nx = ey * rz - ez * ry, ny = ez * rx - ex * rz, nz = ex * ry - ey * rx; const nl = Math.hypot(nx, ny, nz); if (nl < 1e-9) continue;
+    nx /= nl; ny /= nl; nz /= nl;
+    const bx = ey * nz - ez * ny, by = ez * nx - ex * nz, bz = ex * ny - ey * nx, s = l / F[9];
+    /* one linear part for the whole foot: its rest shape, turned into the posed frame and scaled to the tracked toe segment */
+    Lf[0] = s * (ex * F[0] + nx * F[3] + bx * F[6]); Lf[1] = s * (ex * F[1] + nx * F[4] + bx * F[7]); Lf[2] = s * (ex * F[2] + nx * F[5] + bx * F[8]);
+    Lf[3] = s * (ey * F[0] + ny * F[3] + by * F[6]); Lf[4] = s * (ey * F[1] + ny * F[4] + by * F[7]); Lf[5] = s * (ey * F[2] + ny * F[5] + by * F[8]);
+    Lf[6] = s * (ez * F[0] + nz * F[3] + bz * F[6]); Lf[7] = s * (ez * F[1] + nz * F[4] + bz * F[7]); Lf[8] = s * (ez * F[2] + nz * F[5] + bz * F[8]);
+    /* the heel of that foot, and the lower leg re-aimed at it: the smallest turn, and a stretch along the bone */
+    const ox = Jcur[a3] - Jcur[m3], oy = Jcur[a3 + 1] - Jcur[m3 + 1], oz = Jcur[a3 + 2] - Jcur[m3 + 2];
+    const hx = Gp[m3] + Lf[0] * ox + Lf[1] * oy + Lf[2] * oz, hy = Gp[m3 + 1] + Lf[3] * ox + Lf[4] * oy + Lf[5] * oz, hz = Gp[m3 + 2] + Lf[6] * ox + Lf[7] * oy + Lf[8] * oz;
+    let ux = Gp[a3] - Gp[k3], uy = Gp[a3 + 1] - Gp[k3 + 1], uz = Gp[a3 + 2] - Gp[k3 + 2], vx = hx - Gp[k3], vy = hy - Gp[k3 + 1], vz = hz - Gp[k3 + 2];
+    const ul = Math.hypot(ux, uy, uz), vl = Math.hypot(vx, vy, vz);
+    if (ul > 1e-9 && vl > 1e-9) {
+      ux /= ul; uy /= ul; uz /= ul; vx /= vl; vy /= vl; vz /= vl;
+      const cth = ux * vx + uy * vy + uz * vz;
+      if (cth > -0.999) {
+        const wx = uy * vz - uz * vy, wy = uz * vx - ux * vz, wz = ux * vy - uy * vx, k = 1 / (1 + cth), rho = vl / ul - 1;
+        /* Mk = R (1 + rho u u^T) with R the turn that takes u to v; since R u = v this is R + rho v u^T */
+        Mk[0] = 1 - k * (wy * wy + wz * wz) + rho * vx * ux; Mk[1] = -wz + k * wx * wy + rho * vx * uy; Mk[2] = wy + k * wx * wz + rho * vx * uz;
+        Mk[3] = wz + k * wx * wy + rho * vy * ux; Mk[4] = 1 - k * (wx * wx + wz * wz) + rho * vy * uy; Mk[5] = -wx + k * wy * wz + rho * vy * uz;
+        Mk[6] = -wy + k * wx * wz + rho * vz * ux; Mk[7] = wx + k * wy * wz + rho * vz * uy; Mk[8] = 1 - k * (wx * wx + wy * wy) + rho * vz * uz;
+        const o = h[0] * 9;
+        for (let c = 0; c < 3; c++) { const g0 = Gr[o + c], g1 = Gr[o + 3 + c], g2 = Gr[o + 6 + c]; Gr[o + c] = Mk[0] * g0 + Mk[1] * g1 + Mk[2] * g2; Gr[o + 3 + c] = Mk[3] * g0 + Mk[4] * g1 + Mk[5] * g2; Gr[o + 6 + c] = Mk[6] * g0 + Mk[7] * g1 + Mk[8] * g2; }
+      }
+    }
+    Gr.set(Lf, h[1] * 9); Gr.set(Lf, h[2] * 9); Gr.set(Lf, h[3] * 9);
+    Gp[a3] = hx; Gp[a3 + 1] = hy; Gp[a3 + 2] = hz;
+  }
+}
+
+function jointsFor(betas, out) {
+  out.set(J0);
+  if (!STATIC) for (let k = 0; k < K; k++) { const b = betas[k], o = k * NJ3; if (b) for (let i = 0; i < NJ3; i++) out[i] += b * Jd[o + i]; }
+}
+function setScales(logS, jt, S_, T_) {
+  for (let i = 0; i < NJ3; i += 3) { S_[i] = Math.exp(logS[i]); S_[i + 1] = Math.exp(logS[i + 1]); S_[i + 2] = Math.exp(logS[i + 2]); T_[i] = jt[i]; T_[i + 1] = -jt[i + 1]; T_[i + 2] = jt[i + 2]; }
+}
+/* forward kinematics as the trainers run it: child = parent * (R * diag(scale)), offset = rest offset + joint offset;
+   the root carries no scale, and a joint's scale also scales everything below it */
+function fk(Jb, S_, T_, R, gr, gp) {
+  for (let i = 0; i < 9; i++) gr[i] = R[i];
+  gp[0] = Jb[0]; gp[1] = Jb[1]; gp[2] = Jb[2];
+  for (let j = 1; j < NJ; j++) {
+    const p = parents[j], o = j * 9, po = p * 9, o3 = j * 3, p3 = p * 3, sx = S_[o3], sy = S_[o3 + 1], sz = S_[o3 + 2];
+    const m0 = R[o] * sx, m1 = R[o + 1] * sy, m2 = R[o + 2] * sz, m3 = R[o + 3] * sx, m4 = R[o + 4] * sy, m5 = R[o + 5] * sz, m6 = R[o + 6] * sx, m7 = R[o + 7] * sy, m8 = R[o + 8] * sz;
+    for (let r = 0; r < 3; r++) {
+      const a = gr[po + r * 3], b = gr[po + r * 3 + 1], c = gr[po + r * 3 + 2];
+      gr[o + r * 3] = a * m0 + b * m3 + c * m6; gr[o + r * 3 + 1] = a * m1 + b * m4 + c * m7; gr[o + r * 3 + 2] = a * m2 + b * m5 + c * m8;
+    }
+    const dx = Jb[o3] - Jb[p3] + T_[o3], dy = Jb[o3 + 1] - Jb[p3 + 1] + T_[o3 + 1], dz = Jb[o3 + 2] - Jb[p3 + 2] + T_[o3 + 2];
+    gp[o3] = gp[p3] + gr[po] * dx + gr[po + 1] * dy + gr[po + 2] * dz;
+    gp[o3 + 1] = gp[p3 + 1] + gr[po + 3] * dx + gr[po + 4] * dy + gr[po + 5] * dz;
+    gp[o3 + 2] = gp[p3 + 2] + gr[po + 6] * dx + gr[po + 7] * dy + gr[po + 8] * dz;
+  }
+}
+function quatToR(w, x, y, z, R, o) {
+  const n = 1 / (Math.hypot(w, x, y, z) || 1); w *= n; x *= n; y *= n; z *= n;
+  const xx = x * x, yy = y * y, zz = z * z, xy = x * y, xz = x * z, yz = y * z, wx = w * x, wy = w * y, wz = w * z;
+  R[o] = 1 - 2 * (yy + zz); R[o + 1] = 2 * (xy - wz); R[o + 2] = 2 * (xz + wy);
+  R[o + 3] = 2 * (xy + wz); R[o + 4] = 1 - 2 * (xx + zz); R[o + 5] = 2 * (yz - wx);
+  R[o + 6] = 2 * (xz - wy); R[o + 7] = 2 * (yz + wx); R[o + 8] = 1 - 2 * (xx + yy);
+}
+function quatFrame(c, i0, i1, a, R) {
+  const Q = c.Q, b = 1 - a; let o0 = i0 * NJ * 4, o1 = i1 * NJ * 4;
+  for (let j = 0; j < NJ; j++, o0 += 4, o1 += 4) quatToR(Q[o0] * b + Q[o1] * a, Q[o0 + 1] * b + Q[o1 + 1] * a, Q[o0 + 2] * b + Q[o1 + 2] * a, Q[o0 + 3] * b + Q[o1 + 3] * a, R, j * 9);
+}
+/* Motion smoothing: a moving average over w frames, centred on the moment shown (w = 1: none). Its taps sit one frame
+   apart from tf - (w - 1) / 2 to tf + (w - 1) / 2, each read between its two neighbouring frames, so nothing lags;
+   on a frame, a window of two weighs the frame before, the frame itself and the frame after 1 : 2 : 1. The ends of
+   the sequence are held. */
+const TAP = { n: 1, i0: new Int32Array(12), i1: new Int32Array(12), a: new Float64Array(12) }, qAcc = new Float64Array(NJ * 4);
+function taps(c, tf, w) {
+  const T = c.n; TAP.n = w;
+  for (let k = 0; k < w; k++) {
+    let x = tf + k - (w - 1) / 2; if (x < 0) x = 0; else if (x > T - 1) x = T - 1;
+    const i0 = Math.floor(x); TAP.i0[k] = i0; TAP.i1[k] = Math.min(i0 + 1, T - 1); TAP.a[k] = c.interp ? x - i0 : 0;
+  }
+}
+function poseAt(c, R) {   // the rotations over the taps set last (the quaternions of a joint keep one hemisphere through a sequence)
+  if (TAP.n === 1) { quatFrame(c, TAP.i0[0], TAP.i1[0], TAP.a[0], R); return; }
+  const Q = c.Q, n4 = NJ * 4; qAcc.fill(0);
+  for (let k = 0; k < TAP.n; k++) { const a = TAP.a[k], b = 1 - a, o0 = TAP.i0[k] * n4, o1 = TAP.i1[k] * n4; for (let i = 0; i < n4; i++) qAcc[i] += Q[o0 + i] * b + Q[o1 + i] * a; }
+  for (let j = 0, q = 0; j < NJ; j++, q += 4) quatToR(qAcc[q], qAcc[q + 1], qAcc[q + 2], qAcc[q + 3], R, j * 9);
+}
+/* head-to-tail distance of a body in its rest pose, model units */
+function restLen(b) {
+  jointsFor(b.betas, tJ); setScales(b.logS, b.jt, tS, tT); fk(tJ, tS, tT, IDR, tGr, tGp);
+  return Math.hypot(tGp[HEAD * 3] - tGp[TAIL * 3], tGp[HEAD * 3 + 1] - tGp[TAIL * 3 + 1], tGp[HEAD * 3 + 2] - tGp[TAIL * 3 + 2]);
+}
+/* height of the lowest foot-tip joint over the sequence (10th percentile over sampled frames), metres */
+function tipLow(c, b) {
+  jointsFor(b.betas, tJ); setScales(b.logS, b.jt, tS, tT);
+  const n = Math.min(c.n, 48), hs = new Float64Array(n);
+  for (let s = 0; s < n; s++) {
+    const f = Math.floor(s * (c.n - 1) / Math.max(1, n - 1)); quatFrame(c, f, f, 0, tR); fk(tJ, tS, tT, tR, tGr, tGp);
+    let m = 1e9; for (const j of FEET) { const y = (tGp[j * 3 + 1] - tGp[1]) * b.size + c.tr[f * 3 + 1]; if (y < m) m = y; }
+    hs[s] = m;
+  }
+  hs.sort(); tR.set(IDR); return hs[Math.floor(n * 0.1)];
+}
+function trackedBody(c, out) { out.betas.set(c.betas); out.logS.set(c.logs); out.jt.set(c.jt); out.size = c.msMean; out.dy = 0; return out; }
+/* a body from the shape model alone: mesh from the betas, limb proportions from the model's scale directions */
+function modelBody(betas, lengthM, out) {
+  out.betas.set(betas);
+  for (let i = 0; i < NJ3; i++) { let sc = 1, tr = 0; for (let k = 0; k < K; k++) { sc += SD[k * NJ3 + i] * betas[k]; tr += TD[k * NJ3 + i] * betas[k]; } out.logS[i] = Math.log(Math.max(sc, 1e-4)); out.jt[i] = tr * model.trans_factor; }
+  out.size = lengthM / restLen(out);
+  const c = S.clip;
+  if (c) { if (c.tipLow === null) c.tipLow = tipLow(c, trackedBody(c, newBody())); out.dy = c.tipLow - tipLow(c, out); }
+  return out;
+}
+function buildRest(betas) {
+  rest.set(mean);
+  for (let k = 0; k < K; k++) { const b = betas[k]; if (b > -1e-6 && b < 1e-6) continue; const o = k * N3; for (let i = 0; i < N3; i++) rest[i] += b * dirs[o + i]; }
+  jointsFor(betas, Jcur);
+  if (HIND.length) hindFrames();
+  restVersion++;
+}
+function stepBody(dt) {
+  if (B.settled) return;
+  const c = B.cur, t = B.to, a = 1 - Math.exp(-dt * 11); let far = 0;
+  for (let k = 0; k < K; k++) { const d = t.betas[k] - c.betas[k]; far = Math.max(far, Math.abs(d)); c.betas[k] += d * a; }
+  for (let i = 0; i < NJ3; i++) { const d = t.logS[i] - c.logS[i]; far = Math.max(far, Math.abs(d)); c.logS[i] += d * a; c.jt[i] += (t.jt[i] - c.jt[i]) * a; }
+  const ds = Math.log(t.size / c.size); far = Math.max(far, Math.abs(ds) * 3); c.size *= Math.exp(ds * a); c.dy += (t.dy - c.dy) * a;
+  if (far < 2e-4) { c.betas.set(t.betas); c.logS.set(t.logS); c.jt.set(t.jt); c.size = t.size; c.dy = t.dy; B.settled = true; }
+  buildRest(c.betas); mapDirty = true;
+}
+function snapBody() { const c = B.cur, t = B.to; c.betas.set(t.betas); c.logS.set(t.logS); c.jt.set(t.jt); c.size = t.size; c.dy = t.dy; B.settled = true; buildRest(c.betas); mapDirty = true; }
+
+/* ------------------------------------------------------------------ one frame of the sequence */
+const jm = new Float64Array(NJ3), FR = { i0: 0, i1: 0, a: 0, s: 1, tx: 0, ty: 0, tz: 0, raw: false };
+function skin() {
+  for (let j = 0; j < NJ; j++) {
+    const a = j * 12, o = j * 9, o3 = j * 3, x = Jcur[o3], y = Jcur[o3 + 1], z = Jcur[o3 + 2];
+    for (let i = 0; i < 9; i++) A[a + i] = Gr[o + i];
+    A[a + 9] = Gp[o3] - (Gr[o] * x + Gr[o + 1] * y + Gr[o + 2] * z);
+    A[a + 10] = Gp[o3 + 1] - (Gr[o + 3] * x + Gr[o + 4] * y + Gr[o + 5] * z);
+    A[a + 11] = Gp[o3 + 2] - (Gr[o + 6] * x + Gr[o + 7] * y + Gr[o + 8] * z);
+  }
+  for (let v = 0; v < NV; v++) {
+    const o = v * 3, x = rest[o], y = rest[o + 1], z = rest[o + 2], w4 = v * 4;
+    let ox = 0, oy = 0, oz = 0;
+    for (let s = 0; s < 4; s++) {
+      const w = skinW[w4 + s]; if (w === 0) continue;
+      const a = skinJ[w4 + s] * 12;
+      ox += w * (A[a] * x + A[a + 1] * y + A[a + 2] * z + A[a + 9]);
+      oy += w * (A[a + 3] * x + A[a + 4] * y + A[a + 5] * z + A[a + 10]);
+      oz += w * (A[a + 6] * x + A[a + 7] * y + A[a + 8] * z + A[a + 11]);
+    }
+    lbs[o] = ox; lbs[o + 1] = oy; lbs[o + 2] = oz;
+  }
+}
+/* fills lbs (posed mesh, model units, root not yet removed) and jm (joints in the stage frame, metres) */
+function computeFrame(tf) {
+  const c = S.clip, T = c.n;
+  let i0 = Math.floor(tf); if (i0 > T - 1) i0 = T - 1; if (i0 < 0) i0 = 0;
+  const i1 = Math.min(i0 + 1, T - 1), a = c.interp ? Math.min(1, Math.max(0, tf - i0)) : 0;
+  const w = c.interp ? S.msm : 1, tc = c.interp ? tf : i0;   // no averaging where the frames are too far apart to blend
+  taps(c, tc, w); poseAt(c, Rl);
+  const raw = S.raw && B.mode === 'tracked' && B.settled;
+  let s;
+  if (raw) {   // the proportions the network gave for this very frame (averaged like the pose)
+    const D = c.logsD, ds = c.logsDs / w, Dj = c.jtD, djs = c.jtDs / w; s = 0;
+    curLog.fill(0); curJt.fill(0);
+    for (let t = 0; t < w; t++) {
+      const ta = TAP.a[t], tb = 1 - ta, d0 = TAP.i0[t] * NJ3, d1 = TAP.i1[t] * NJ3;
+      for (let i = 0; i < NJ3; i++) curLog[i] += D[d0 + i] * tb + D[d1 + i] * ta;
+      if (Dj) for (let i = 0; i < NJ3; i++) curJt[i] += Dj[d0 + i] * tb + Dj[d1 + i] * ta;
+      s += c.ms[TAP.i0[t]] * tb + c.ms[TAP.i1[t]] * ta;
+    }
+    for (let i = 0; i < NJ3; i++) { curLog[i] = c.logs[i] + curLog[i] * ds; curJt[i] = c.jt[i] + curJt[i] * djs; }
+    setScales(curLog, curJt, curS, curT); s /= w;
+  } else { setScales(B.cur.logS, B.cur.jt, curS, curT); s = B.cur.size; }
+  fk(Jcur, curS, curT, Rl, Gr, Gp);
+  if (STATIC) for (let i = 0; i < NJ3; i++) jm[i] = Gp[i];   // the network's joints, before the feet are redrawn
+  if (S.feet && HIND.length) stiffFeet();
+  skin();
+  /* where the body is. On the treadmill the position is averaged over a few more frames than the pose. */
+  const wa = w > 1 ? w + ANCHOR_EXTRA : 1; taps(c, tc, wa);
+  let tx = 0, ty = 0, tz = 0;
+  for (let t = 0; t < wa; t++) { const ta = TAP.a[t], tb = 1 - ta, p0 = TAP.i0[t] * 3, p1 = TAP.i1[t] * 3; tx += c.tr[p0] * tb + c.tr[p1] * ta; ty += c.tr[p0 + 1] * tb + c.tr[p1 + 1] * ta; tz += c.tr[p0 + 2] * tb + c.tr[p1 + 2] * ta; }
+  tx /= wa; ty = ty / wa + B.cur.dy; tz /= wa;
+  if (!STATIC) {   // the stick insect's joints are regressed from the posed mesh, as in training
+    const P = jreg.ptr, I = jreg.idx, W = jreg.w;
+    for (let j = 0; j < NJ; j++) { let x = 0, y = 0, z = 0; for (let e = P[j]; e < P[j + 1]; e++) { const v = I[e] * 3, w = W[e]; x += w * lbs[v]; y += w * lbs[v + 1]; z += w * lbs[v + 2]; } jm[j * 3] = x; jm[j * 3 + 1] = y; jm[j * 3 + 2] = z; }
+  }
+  if (MS_ITERS[S.mesh]) smoothMesh(MS_ITERS[S.mesh]);
+  const rx = jm[0], ry = jm[1], rz = jm[2];
+  for (let i = 0; i < NJ3; i += 3) { jm[i] = (jm[i] - rx) * s + tx; jm[i + 1] = (jm[i + 1] - ry) * s + ty; jm[i + 2] = (jm[i + 2] - rz) * s + tz; }
+  let top = 0; for (let i = 1; i < NJ3; i += 3) if (jm[i] > top) top = jm[i];
+  FR.i0 = i0; FR.i1 = i1; FR.a = a; FR.s = s; FR.tx = tx; FR.ty = ty; FR.tz = tz; FR.rx = rx; FR.ry = ry; FR.rz = rz; FR.raw = raw; FR.top = top;
+}
+/* Mesh smoothing. Linear blend skinning creases the skin where a joint bends or twists. The posed mesh is relaxed by
+   a few rounds of neighbour averaging, and the detail the same averaging takes from the rest shape is put back, turned
+   and scaled with the skin (a "delta mush"). A body at rest is therefore unchanged and thin legs do not shrink; only
+   what the pose crumpled is evened out. Vertices that share a position (the seams of the mouse mesh) count as one. */
+const MS_ITERS = [0, 3, 8, 20];
+const repOf = new Uint32Array(NV), repList = [], nbrPtr = new Uint32Array(NV + 1);
+let nbrIdx;
+{
+  const seen = new Map();
+  for (let v = 0; v < NV; v++) { const k = mean[v * 3] + ',' + mean[v * 3 + 1] + ',' + mean[v * 3 + 2], r = seen.get(k); if (r === undefined) { seen.set(k, v); repOf[v] = v; repList.push(v); } else repOf[v] = r; }
+  const pairs = new Set(), deg = new Uint32Array(NV);
+  for (let e = 0; e < NE; e++) { const a = repOf[edges[e * 2]], b = repOf[edges[e * 2 + 1]]; if (a !== b) pairs.add(a < b ? a * 65536 + b : b * 65536 + a); }
+  for (const k of pairs) { deg[Math.floor(k / 65536)]++; deg[k % 65536]++; }
+  for (let v = 0; v < NV; v++) nbrPtr[v + 1] = nbrPtr[v] + deg[v];
+  nbrIdx = new Uint16Array(nbrPtr[NV]); const at = nbrPtr.slice(0, NV);
+  for (const k of pairs) { const a = Math.floor(k / 65536), b = k % 65536; nbrIdx[at[a]++] = b; nbrIdx[at[b]++] = a; }
+}
+const smA = new Float32Array(N3), smB = new Float32Array(N3), delta = new Float32Array(N3); let deltaKey = '';
+function relax(src, iters) {   // returns the buffer that holds the result (valid at the representative vertices)
+  let a = src, b = smA; const nr = repList.length;
+  for (let it = 0; it < iters; it++) {
+    for (let r = 0; r < nr; r++) {
+      const v = repList[r], o = v * 3, p0 = nbrPtr[v], p1 = nbrPtr[v + 1]; let x = 0, y = 0, z = 0;
+      for (let p = p0; p < p1; p++) { const q = nbrIdx[p] * 3; x += a[q]; y += a[q + 1]; z += a[q + 2]; }
+      if (p1 > p0) { const k = 0.5 / (p1 - p0); b[o] = a[o] * 0.5 + x * k; b[o + 1] = a[o + 1] * 0.5 + y * k; b[o + 2] = a[o + 2] * 0.5 + z * k; }
+      else { b[o] = a[o]; b[o + 1] = a[o + 1]; b[o + 2] = a[o + 2]; }
+    }
+    a = b; b = b === smA ? smB : smA;
+  }
+  return a;
+}
+function smoothMesh(iters) {   // lbs in, lbs out; uses the skinning matrices A of the frame just skinned
+  const key = iters + '|' + restVersion;
+  if (key !== deltaKey) { deltaKey = key; const r = relax(rest, iters); for (let v = 0; v < NV; v++) { const o = v * 3, q = repOf[v] * 3; delta[o] = rest[o] - r[q]; delta[o + 1] = rest[o + 1] - r[q + 1]; delta[o + 2] = rest[o + 2] - r[q + 2]; } }
+  const r = relax(lbs, iters);
+  for (let v = 0; v < NV; v++) {
+    const o = v * 3, q = repOf[v] * 3, x = delta[o], y = delta[o + 1], z = delta[o + 2], w4 = v * 4; let ox = r[q], oy = r[q + 1], oz = r[q + 2];
+    for (let s = 0; s < 4; s++) {
+      const w = skinW[w4 + s]; if (w === 0) continue;
+      const a = skinJ[w4 + s] * 12;
+      ox += w * (A[a] * x + A[a + 1] * y + A[a + 2] * z); oy += w * (A[a + 3] * x + A[a + 4] * y + A[a + 5] * z); oz += w * (A[a + 6] * x + A[a + 7] * y + A[a + 8] * z);
+    }
+    lbs[o] = ox; lbs[o + 1] = oy; lbs[o + 2] = oz;   // r is never lbs itself (iters >= 1), so this does not disturb what is still to be read
+  }
+}
+function computeNormals() {
+  normals.fill(0);
+  for (let f = 0; f < NF; f++) {
+    const a = faces[f * 3] * 3, b = faces[f * 3 + 1] * 3, c = faces[f * 3 + 2] * 3;
+    const ax = posed[a], ay = posed[a + 1], az = posed[a + 2];
+    const e1x = posed[b] - ax, e1y = posed[b + 1] - ay, e1z = posed[b + 2] - az;
+    const e2x = posed[c] - ax, e2y = posed[c + 1] - ay, e2z = posed[c + 2] - az;
+    const nx = e1y * e2z - e1z * e2y, ny = e1z * e2x - e1x * e2z, nz = e1x * e2y - e1y * e2x;
+    normals[a] += nx; normals[a + 1] += ny; normals[a + 2] += nz;
+    normals[b] += nx; normals[b + 1] += ny; normals[b + 2] += nz;
+    normals[c] += nx; normals[c + 1] += ny; normals[c + 2] += nz;
+  }
+  for (let i = 0; i < N3; i += 3) { const l = Math.hypot(normals[i], normals[i + 1], normals[i + 2]) || 1; normals[i] /= l; normals[i + 1] /= l; normals[i + 2] /= l; }
+}
+/* stage metres -> display units: the body on stage is always about the same size on screen */
+function toDisplay() {
+  const kk = FIT / B.cur.size, sc = FR.s * kk, tx = FR.tx * kk, ty = FR.ty * kk, tz = FR.tz * kk, rx = FR.rx, ry = FR.ry, rz = FR.rz;
+  for (let i = 0; i < N3; i += 3) { posed[i] = (lbs[i] - rx) * sc + tx; posed[i + 1] = (lbs[i + 1] - ry) * sc + ty; posed[i + 2] = (lbs[i + 2] - rz) * sc + tz; }
+  S.kk = kk;
+  const showSkel = S.skel, showLab = S.labels && B.mode === 'tracked' && !!S.lab;
+  boneLines.visible = jointPts.visible = showSkel || showLab; boneLines.visible = showSkel;
+  if (showSkel || showLab) {
+    const jp = jPos.array; for (let i = 0; i < NJ3; i++) jp[i] = jm[i] * kk; jPos.needsUpdate = true;
+    if (showSkel) { const bp = bonePos.array; let o = 0; for (let j = 1; j < NJ; j++) { const p = parents[j] * 3, q = j * 3; bp[o++] = jp[p]; bp[o++] = jp[p + 1]; bp[o++] = jp[p + 2]; bp[o++] = jp[q]; bp[o++] = jp[q + 1]; bp[o++] = jp[q + 2]; } bonePos.needsUpdate = true; }
+  }
+  labPts.visible = errLines.visible = showLab;
+  if (showLab) {
+    const L = S.lab, nl = L.nl, P = L.pos, lp = labPos.array, ep = errPos.array, jp = jPos.array, a = FR.a, b = 1 - a, o0 = FR.i0 * nl * 3, o1 = FR.i1 * nl * 3; let n = 0;
+    for (let l = 0; l < nl; l++) {
+      const p0 = o0 + l * 3, p1 = o1 + l * 3, v0 = P[p0] === P[p0], v1 = P[p1] === P[p1]; if (!v0 && !v1) continue;
+      const wa = v0 && v1 ? a : v1 ? 1 : 0, wb = 1 - wa, q0 = v0 ? p0 : p1, q1 = v1 ? p1 : p0;
+      const x = (P[q0] * wb + P[q1] * wa) * kk, y = (P[q0 + 1] * wb + P[q1 + 1] * wa) * kk, z = (P[q0 + 2] * wb + P[q1 + 2] * wa) * kk, j = L.joints[l] * 3;
+      lp[n * 3] = x; lp[n * 3 + 1] = y; lp[n * 3 + 2] = z;
+      ep[n * 6] = x; ep[n * 6 + 1] = y; ep[n * 6 + 2] = z; ep[n * 6 + 3] = jp[j]; ep[n * 6 + 4] = jp[j + 1]; ep[n * 6 + 5] = jp[j + 2]; n++;
+    }
+    labPts.geometry.setDrawRange(0, n); errLines.geometry.setDrawRange(0, n * 2); labPos.needsUpdate = true; errPos.needsUpdate = true;
+  }
+}
+
+/* ------------------------------------------------------------------ side list */
+const listEl = $('#list'), chipsEl = $('#chips');
+const rows = [];
+{
+  const frag = document.createDocumentFragment();
+  sessions.forEach(se => {
+    const h = document.createElement('div'); h.className = 'grp-h'; h.style.setProperty('--c', se.col);
+    h.innerHTML = '<span class="sw"></span><span>' + se.html + '</span><span class="n">' + fmtMM(se.size_mm) + '</span>';
+    frag.appendChild(h);
+  });
+  const heads = [...frag.children];
+  for (const sq of seqs) {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'row'; b.dataset.i = sq.i; b.setAttribute('role', 'option'); b.setAttribute('aria-selected', 'false');
+    b.style.setProperty('--c', sq.se.col);
+    b.innerHTML = '<span class="nm">' + esc(sq.w.role_label) + '</span><span class="cd"></span>';
+    rows[sq.i] = b;
+    const next = heads[sq.si + 1]; if (next) frag.insertBefore(b, next); else frag.appendChild(b);
+  }
+  listEl.appendChild(frag);
+  for (const n of nets) {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.dataset.net = n.key; b.setAttribute('aria-pressed', 'false');
+    b.innerHTML = '<span class="long">' + esc(n.label) + '</span><span class="short">' + esc(n.short) + '</span>';
+    chipsEl.appendChild(b);
+  }
+}
+const errOf = cl => S.raw ? cl.err_frame : cl.err_steady;
+function paintRows() {
+  for (const sq of seqs) { const cl = sq.w.clips[S.net]; rows[sq.i].lastChild.textContent = cl ? errOf(cl).toFixed(2) + ' mm' : 'pending'; rows[sq.i].classList.toggle('on', sq.i === S.seq); rows[sq.i].setAttribute('aria-selected', sq.i === S.seq); }
+  chipsEl.querySelectorAll('.chip').forEach(c => { const on = c.dataset.net === S.net; c.classList.toggle('on', on); c.setAttribute('aria-pressed', on); });
+  $('#net-note').textContent = netBy[S.net].note;
+}
+
+/* ------------------------------------------------------------------ readouts */
+const hSub = $('#h-sub'), hNet = $('#h-net'), hName = $('#h-name'), hMeta = $('#h-meta'), cI = $('#c-i'), cN = $('#c-n'), cT = $('#c-t'), fillEl = $('#fill'), trackEl = $('#track'), mLit = $('#m-lit'), backBtn = $('#b-back');
+function swapIn(el) { el.classList.remove('swap'); void el.offsetWidth; el.classList.add('swap'); }
+function showHud() {
+  const sq = seqs[S.seq], w = sq.w, se = sq.se, n = netBy[S.net], cl = w.clips[S.net];
+  hSub.textContent = SP === 'mice' ? 'Mouse, ' + se.cams + ' cameras' : 'Stick insect';
+  hNet.textContent = n.label;
+  hName.innerHTML = se.html;
+  let l1 = '<b>' + esc(w.role_label) + '</b> · ' + w.n + ' frames at ' + w.fps + ' per second, ' + (w.n / w.fps).toFixed(1) + ' s';
+  if (n.split === 'random' && w.mix && w.mix.train != null) l1 += ' · the network trained on ' + w.mix.train + ' of these frames';
+  else if (n.split === 'blocked') l1 += w.role === 'train' ? (w.mixb && w.mixb.train != null && w.mixb.train < w.n ? ' · the network trained on ' + w.mixb.train + ' of these frames' : ' · the network trained on these frames') : ' · the network never saw these frames';
+  let l2;
+  if (B.mode === 'tracked') {
+    const e = errOf(cl);
+    l2 = 'Mean distance from its joints to the 3D labels <b>' + e.toFixed(2) + ' mm</b>, ' + (100 * e / se.size_mm).toFixed(1) + ' % of the body length (' + fmtMM(se.size_mm) + ')';
+    if (w.belt_mm != null) l2 += w.belt_mm >= 5 ? ' · the treadmill belt ran ' + Math.round(w.belt_mm) + ' mm under it' : ' · the treadmill belt stood still';
+  } else if (B.mode === 'reg') {
+    const b = bodies[B.reg];
+    l2 = 'Shown on the shape model’s body of ' + b.html.replace(/<span class="rm">/g, '<span>') + ' (' + fmtMM(b.size_m * 1000) + '). The motion is unchanged, so feet can slide.';
+  } else l2 = 'Shown on a blend of the registered bodies around your pointer, about ' + fmtMM(B.blendMM || 0) + ' long. The motion is unchanged, so feet can slide.';
+  hMeta.innerHTML = l1 + '<span class="l2"><br>' + l2 + '</span>';
+  mLit.textContent = B.mode === 'tracked' ? 'tracked' : B.mode === 'reg' ? bodies[B.reg].short : 'your blend';
+  backBtn.disabled = B.mode === 'tracked';
+  cN.textContent = w.n;
+  $('#lg').hidden = !(S.labels && B.mode === 'tracked');
+}
+const playBtn = $('#b-play'), playIco = $('#p-ico');
+function setPlaying(on) {
+  S.playing = on;
+  playIco.setAttribute('d', on ? 'M4 3h3v10H4zM9 3h3v10H9z' : 'M4.5 2.6v10.8L13.4 8z');
+  playBtn.setAttribute('aria-label', on ? 'Pause' : 'Play');
+}
+let lastFrameShown = -1;
+function updateCounter() {
+  const c = S.clip; if (!c) return;
+  const f = Math.min(c.n - 1, Math.floor(S.t * c.fps));
+  if (f !== lastFrameShown) {
+    lastFrameShown = f; cI.textContent = String(f + 1).padStart(4, '0'); cT.textContent = (f / c.fps).toFixed(2) + ' s';
+    trackEl.setAttribute('aria-valuenow', Math.round(100 * f / Math.max(1, c.n - 1))); trackEl.setAttribute('aria-valuetext', (f / c.fps).toFixed(2) + ' seconds');
+  }
+  fillEl.style.width = (100 * Math.min(1, S.t / c.dur)).toFixed(2) + '%';
+}
+
+/* ------------------------------------------------------------------ choosing a sequence, a network, a body */
+let selToken = 0;
+async function select(i, net, opt) {
+  opt = opt || {};
+  const sq = seqs[i]; net = net || S.net;
+  if (!sq.w.clips[net]) net = Object.keys(sq.w.clips)[0];
+  const token = ++selToken, sameWindow = i === S.seq;
+  if (!S.clip) { veil.hidden = false; veil.className = 'veil'; veil.textContent = 'LOADING'; }
+  else { veil.hidden = false; veil.className = 'veil soft'; veil.textContent = 'LOADING THE SEQUENCE'; }
+  let c, l;
+  try { [c, l] = await Promise.all([cached(clipCache, sq.w.clips[net].file, decodeClip), cached(labCache, sq.w.labels, decodeLabels)]); }
+  catch (e) { if (token === selToken) { if (!S.clip) fail('The sequence did not load (' + e.message + '). Reload the page to try again.'); else { veil.className = 'veil soft'; veil.textContent = 'THAT SEQUENCE DID NOT LOAD. PICK IT AGAIN TO RETRY.'; } } return; }
+  if (token !== selToken) return;
+  veil.hidden = true;
+  const first = !S.clip, newRec = S.seq < 0 || seqs[S.seq].se !== sq.se;
+  S.seq = i; S.net = net; S.clip = c; S.lab = l;
+  if (newRec) S.feet = HIND.length > 0 && !!sq.se.stiff_feet;   // on where the network's ankle lies under its toes
+  showSmooth();
+  if (!sameWindow) { S.t = 0; B.mode = 'tracked'; B.reg = -1; }
+  else S.t = Math.min(S.t, c.dur - 1e-6);
+  if (B.mode === 'tracked') trackedBody(c, B.to);
+  else { c.tipLow = c.tipLow === null ? tipLow(c, trackedBody(c, newBody())) : c.tipLow; B.to.dy = c.tipLow - tipLow(c, B.to); }
+  B.settled = false; if (first || opt.snap) snapBody();
+  S.hueTo.copy(B.mode === 'tracked' ? sq.se.color : S.hueTo); if (first) S.hue.copy(S.hueTo); hueDirty = true;
+  if (!sameWindow || first) { S.tx = c.tr[0] * FIT / B.to.size; S.tz = c.tr[2] * FIT / B.to.size; S.ty = 0; }
+  lastFrameShown = -1; showHud(); paintRows(); mapDirty = true;
+  if (!sameWindow) swapIn(hName);
+  const r = rows[i]; if (opt.scroll !== false && (r.offsetTop < listEl.scrollTop + 34 || r.offsetTop + r.offsetHeight > listEl.scrollTop + listEl.clientHeight)) listEl.scrollTo({ top: Math.max(0, r.offsetTop - listEl.clientHeight * 0.38), behavior: reduce ? 'auto' : 'smooth' });
+  if (opt.user) { try { location.replace('#' + sq.slug + '/' + net); } catch (e) { /* the address is a convenience only */ } }
+}
+function step(d) { select((S.seq + d + seqs.length) % seqs.length, null, { user: true }); }
+function setTracked() {
+  if (!S.clip) return;
+  B.mode = 'tracked'; B.reg = -1; trackedBody(S.clip, B.to); B.settled = false; S.hueTo.copy(seqs[S.seq].se.color); hueDirty = true; showHud(); mapDirty = true;
+}
+function setRegistered(i) {
+  if (!S.clip || !HAS_DIRS) return;
+  const b = bodies[i]; B.mode = 'reg'; B.reg = i; modelBody(b.beta, b.size_m, B.to); B.settled = false; S.hueTo.copy(b.color); hueDirty = true; showHud(); mapDirty = true;
+}
+
+/* ------------------------------------------------------------------ body map (stick insects) */
+const mapC = $('#map'), mctx = mapC.getContext('2d'), tip = $('#tip'), NB = bodies.length;
+let mapW = 0, mapH = 0, hover = -1; const mapX = new Float32Array(NB), mapY = new Float32Array(NB);
+let X0 = -1, X1 = 1, Y0 = -1, Y1 = 1;
+if (NB) {
+  const b1 = bodies.map(b => b.beta[0]), b2 = bodies.map(b => b.beta[1]);
+  const px = (Math.max(...b1) - Math.min(...b1)) * 0.14, py = (Math.max(...b2) - Math.min(...b2)) * 0.2;
+  X0 = Math.min(...b1) - px; X1 = Math.max(...b1) + px; Y0 = Math.min(...b2) - py; Y1 = Math.max(...b2) + py;
+}
+const PADL = 14, PADR = 12, PADT = 10, PADB = 24;
+const toPx = (x, y) => [PADL + (x - X0) / (X1 - X0) * (mapW - PADL - PADR), mapH - PADB - (y - Y0) / (Y1 - Y0) * (mapH - PADT - PADB)];
+const fromPx = (px, py) => [X0 + (px - PADL) / (mapW - PADL - PADR) * (X1 - X0), Y0 + (mapH - PADB - py) / (mapH - PADT - PADB) * (Y1 - Y0)];
+function sizeMap() {
+  if (!NB) return;
+  const r = mapC.getBoundingClientRect(); if (!r.width) return;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2); mapW = r.width; mapH = r.height;
+  mapC.width = Math.round(mapW * dpr); mapC.height = Math.round(mapH * dpr); mctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  for (let i = 0; i < NB; i++) { const p = toPx(bodies[i].beta[0], bodies[i].beta[1]); mapX[i] = p[0]; mapY[i] = p[1]; }
+  mapDirty = true;
+}
+let cssHue = '#338ced';
+function drawMap() {
+  if (!mapW || !NB) return;
+  mapDirty = false;
+  const c = mctx; c.clearRect(0, 0, mapW, mapH);
+  const own = S.seq >= 0 ? seqs[S.seq].si : -1;
+  c.font = '10px "DM Mono", ui-monospace, monospace'; c.textBaseline = 'alphabetic';
+  for (let i = 0; i < NB; i++) {
+    const on = (B.mode === 'reg' && B.reg === i) || (B.mode === 'tracked' && i === own);
+    c.globalAlpha = on ? 1 : 0.75; c.fillStyle = bodies[i].col; c.beginPath(); c.arc(mapX[i], mapY[i], on ? 4 : 3.2, 0, 6.2832); c.fill();
+    if (i === own) { c.globalAlpha = 0.9; c.strokeStyle = 'rgba(238,241,247,0.85)'; c.lineWidth = 1; c.setLineDash([2, 2]); c.beginPath(); c.arc(mapX[i], mapY[i], 8.5, 0, 6.2832); c.stroke(); c.setLineDash([]); }
+  }
+  c.globalAlpha = 1; c.fillStyle = 'rgba(153,162,180,0.9)';
+  c.textAlign = 'left'; c.fillText('component 1 →', PADL - 6, mapH - 8);
+  c.save(); c.translate(10, PADT + 2); c.rotate(-Math.PI / 2); c.textAlign = 'right'; c.fillText('component 2', 0, 0); c.restore();
+  if (hover >= 0) { c.strokeStyle = 'rgba(238,241,247,0.9)'; c.lineWidth = 1; c.beginPath(); c.arc(mapX[hover], mapY[hover], 6, 0, 6.2832); c.stroke(); }
+  const p = toPx(B.cur.betas[0], B.cur.betas[1]);
+  c.strokeStyle = 'rgba(238,241,247,0.22)'; c.lineWidth = 1; c.beginPath(); c.moveTo(p[0], PADT - 4); c.lineTo(p[0], mapH - PADB + 4); c.moveTo(PADL - 6, p[1]); c.lineTo(mapW - PADR + 4, p[1]); c.stroke();
+  c.strokeStyle = '#0c0f15'; c.lineWidth = 3; c.beginPath(); c.arc(p[0], p[1], 6.6, 0, 6.2832); c.stroke();
+  c.strokeStyle = '#eef1f7'; c.lineWidth = 1.4; c.beginPath(); c.arc(p[0], p[1], 6.6, 0, 6.2832); c.stroke();
+}
+function nearestDot(px, py, maxD) { let best = -1, bd = maxD * maxD; for (let i = 0; i < NB; i++) { const dx = mapX[i] - px, dy = mapY[i] - py, d = dx * dx + dy * dy; if (d < bd) { bd = d; best = i; } } return best; }
+const exBeta = new Float32Array(K), exCol = new THREE.Color();
+/* a blend: components 1 and 2 from the pointer, the rest and the size from the registered bodies nearby */
+function explore(px, py) {
+  if (!S.clip || !NB) return;
+  px = Math.max(PADL, Math.min(mapW - PADR, px)); py = Math.max(PADT, Math.min(mapH - PADB, py));
+  let sw = 0, r = 0, g = 0, b = 0, ll = 0; exBeta.fill(0);
+  for (let i = 0; i < NB; i++) {
+    const dx = mapX[i] - px, dy = mapY[i] - py, w = 1 / (dx * dx + dy * dy + 36), s = bodies[i];
+    sw += w; for (let k = 0; k < K; k++) exBeta[k] += w * s.beta[k];
+    r += w * s.color.r; g += w * s.color.g; b += w * s.color.b; ll += w * Math.log(s.size_m);
+  }
+  for (let k = 0; k < K; k++) exBeta[k] /= sw;
+  const xy = fromPx(px, py); exBeta[0] = xy[0]; exBeta[1] = xy[1];
+  const len = Math.exp(ll / sw);
+  B.mode = 'blend'; B.reg = -1; B.blendMM = len * 1000; modelBody(exBeta, len, B.to); B.settled = false;
+  S.hueTo.setRGB(r / sw, g / sw, b / sw); hueDirty = true; showHud(); mapDirty = true;
+}
+if (NB) {
+  let down = null, dragging = false;
+  const local = e => { const r = mapC.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+  mapC.addEventListener('pointerdown', e => { down = local(e); dragging = false; try { mapC.setPointerCapture(e.pointerId); } catch (err) { /* older browsers */ } });
+  mapC.addEventListener('pointermove', e => {
+    const p = local(e);
+    if (down) { if (!dragging && Math.hypot(p[0] - down[0], p[1] - down[1]) > 5) dragging = true; if (dragging) { hover = -1; tip.hidden = true; explore(p[0], p[1]); } return; }
+    const h = nearestDot(p[0], p[1], 13);
+    if (h !== hover) { hover = h; mapDirty = true; }
+    if (h >= 0) { tip.hidden = false; tip.innerHTML = bodies[h].html.replace(/<span class="rm">/g, '<span>'); tip.style.left = Math.max(74, Math.min(mapW - 74, mapX[h])) + 'px'; tip.style.top = mapY[h] + 'px'; mapC.style.cursor = 'pointer'; } else { tip.hidden = true; mapC.style.cursor = 'crosshair'; }
+  });
+  const up = e => { if (!down) return; const p = local(e); if (!dragging) { const h = nearestDot(p[0], p[1], 13); if (h >= 0) setRegistered(h); else explore(p[0], p[1]); } down = null; dragging = false; };
+  mapC.addEventListener('pointerup', up); mapC.addEventListener('pointercancel', () => { down = null; dragging = false; });
+  mapC.addEventListener('pointerleave', () => { if (!down) { hover = -1; tip.hidden = true; mapDirty = true; } });
+}
+backBtn.addEventListener('click', setTracked);
+
+/* ------------------------------------------------------------------ controls */
+listEl.addEventListener('click', e => { const r = e.target.closest('.row'); if (r) select(+r.dataset.i, null, { user: true, scroll: false }); });
+chipsEl.addEventListener('click', e => { const c = e.target.closest('.chip'); if (c && c.dataset.net !== S.net) select(S.seq, c.dataset.net, { user: true, scroll: false }); });
+playBtn.addEventListener('click', () => setPlaying(!S.playing));
+$('#b-prev').addEventListener('click', () => step(-1));
+$('#b-next').addEventListener('click', () => step(1));
+const SPEEDS = [1, 0.5, 0.25, 2], SPEED_TXT = { 1: '1×', 0.5: '½×', 0.25: '¼×', 2: '2×' };
+$('#b-speed').addEventListener('click', e => { S.speed = SPEEDS[(SPEEDS.indexOf(S.speed) + 1) % SPEEDS.length]; e.currentTarget.textContent = SPEED_TXT[S.speed]; });
+function setView(v) {
+  S.view = v;
+  mesh.material = v === 'solid' ? matSolid : v === 'wire' ? matBody : matXray;
+  mesh.castShadow = v !== 'xray'; wire.visible = v === 'wire';
+  shadowMat.opacity = v === 'xray' ? 0 : 0.5;
+  document.querySelectorAll('#seg button').forEach(b => { const on = b.dataset.view === v; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+  hueDirty = true;
+}
+$('#seg').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setView(b.dataset.view); });
+const tog = (id, fn) => $(id).addEventListener('click', e => { const on = !e.currentTarget.classList.contains('on'); e.currentTarget.classList.toggle('on', on); e.currentTarget.setAttribute('aria-pressed', on); fn(on); });
+tog('#t-labels', on => { S.labels = on; showHud(); });
+tog('#t-skel', on => { S.skel = on; });
+tog('#t-raw', on => { S.raw = on; showHud(); paintRows(); });
+tog('#t-tools', on => { $('#tools').classList.toggle('open', on); requestAnimationFrame(sizeMap); });
+/* smoothing: motion (frames), mesh (level), and the mouse's stiff hind feet */
+const msmEl = $('#r-msm'), msmOut = $('#o-msm'), feetBtn = $('#t-feet');
+function showSmooth() {
+  const c = S.clip, can = !c || c.interp;
+  msmEl.disabled = !can; msmEl.value = S.msm;
+  msmOut.textContent = !can || S.msm === 1 ? 'off' : S.msm + ' frames';
+  msmEl.setAttribute('aria-valuetext', msmOut.textContent);
+  msmEl.parentElement.title = can ? 'Average every pose with its neighbours over this many frames. Off shows the network’s raw output.' : 'Not used here: the frames of this recording are ' + (1 / c.fps).toFixed(2) + ' s apart, too far to average.';
+  document.querySelectorAll('#seg-mesh button').forEach(b => { const on = +b.dataset.ms === S.mesh; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+  feetBtn.hidden = !HIND.length; feetBtn.classList.toggle('on', S.feet); feetBtn.setAttribute('aria-pressed', S.feet);
+}
+function setMotion(v) { S.msm = Math.max(1, Math.min(5, Math.round(v))); showSmooth(); }
+function setMesh(v) { S.mesh = Math.max(0, Math.min(MS_ITERS.length - 1, Math.round(v))); showSmooth(); }
+function setFeet(on) { S.feet = !!on && HIND.length > 0; showSmooth(); }
+msmEl.addEventListener('input', () => setMotion(+msmEl.value));
+$('#seg-mesh').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setMesh(+b.dataset.ms); });
+feetBtn.addEventListener('click', () => setFeet(!S.feet));
+{
+  const at = e => { const c = S.clip; if (!c) return; const r = trackEl.getBoundingClientRect(); S.t = Math.max(0, Math.min(0.99999, (e.clientX - r.left) / r.width)) * c.dur; };
+  trackEl.addEventListener('pointerdown', e => { S.scrub = true; try { trackEl.setPointerCapture(e.pointerId); } catch (err) { /* older browsers */ } at(e); });
+  trackEl.addEventListener('pointermove', e => { if (S.scrub) at(e); });
+  trackEl.addEventListener('pointerup', () => { S.scrub = false; }); trackEl.addEventListener('pointercancel', () => { S.scrub = false; });
+}
+function nudge(d) { const c = S.clip; if (!c) return; setPlaying(false); const f = Math.max(0, Math.min(c.n - 1, Math.floor(S.t * c.fps + 1e-6) + d)); S.t = (f + 1e-4) / c.fps; }
+window.addEventListener('keydown', e => {
+  const t = e.target, tag = t && t.tagName; if (tag === 'INPUT' || tag === 'TEXTAREA' || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.key === ' ' && tag !== 'BUTTON' && tag !== 'SUMMARY') { e.preventDefault(); playBtn.click(); }
+  else if (e.key === 'ArrowRight') { e.preventDefault(); nudge(1); }
+  else if (e.key === 'ArrowLeft') { e.preventDefault(); nudge(-1); }
+});
+
+/* orbit: drag to turn, wheel or pinch to zoom; the slow turn of the stage stops at the first touch */
+{
+  const pts = new Map(); let pinch = 0;
+  const touch = () => { S.lastTouch = performance.now(); S.spin = false; };
+  canvas.addEventListener('pointerdown', e => { pts.set(e.pointerId, [e.clientX, e.clientY]); try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* older browsers */ } pinch = 0; touch(); });
+  canvas.addEventListener('pointermove', e => {
+    const p = pts.get(e.pointerId); if (!p) return;
+    const dx = e.clientX - p[0], dy = e.clientY - p[1]; p[0] = e.clientX; p[1] = e.clientY; touch();
+    if (pts.size === 1) { S.theta -= dx * 0.0065; S.phi = Math.max(0.02, Math.min(1.5, S.phi + dy * 0.005)); }
+    else if (pts.size === 2) { const [a, b] = [...pts.values()]; const d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) S.zoom = Math.max(0.25, Math.min(3, S.zoom * pinch / d)); pinch = d; }
+  });
+  const end = e => { pts.delete(e.pointerId); pinch = 0; };
+  canvas.addEventListener('pointerup', end); canvas.addEventListener('pointercancel', end);
+  canvas.addEventListener('wheel', e => { e.preventDefault(); S.zoom = Math.max(0.25, Math.min(3, S.zoom * Math.exp(e.deltaY * 0.0011))); touch(); }, { passive: false });
+}
+
+/* ------------------------------------------------------------------ colour, size, frame */
+const lin = new THREE.Color(), lin2 = new THREE.Color();
+function applyHue() {
+  hueDirty = false;
+  const c = S.hue, css = 'rgb(' + Math.round(c.r * 255) + ',' + Math.round(c.g * 255) + ',' + Math.round(c.b * 255) + ')';
+  if (css !== cssHue) { cssHue = css; stage.style.setProperty('--hue', css); mapDirty = true; }
+  lin.copy(c).convertSRGBToLinear();
+  matSolid.color.copy(lin).multiplyScalar(SP === 'mice' ? 0.5 : 0.42);
+  if (SP === 'mice') matSolid.sheenColor.copy(lin).lerp(lin2.setRGB(1, 1, 1), 0.5).multiplyScalar(0.6);
+  rim.color.copy(lin).lerp(lin2.setRGB(1, 1, 1), 0.35); rim2.color.copy(lin).lerp(lin2, 0.6);
+  matWire.color.copy(lin).lerp(lin2, 0.05);
+  matXray.uniforms.uColor.value.copy(lin).lerp(lin2, 0.3);
+  floorMat.uniforms.uColor.value.copy(lin).lerp(lin2, 0.45);
+  matJoint.color.copy(lin).lerp(lin2, 0.25); matBone.color.copy(lin).lerp(lin2, 0.35);
+}
+let vw = 0, vh = 0;
+function resize() {
+  const r = stage.getBoundingClientRect(); if (!r.width || !r.height) return;
+  vw = r.width; vh = r.height; renderer.setSize(vw, vh, false); camera.aspect = vw / vh;
+  const tools = $('#tools'), wide = vw > 760 && getComputedStyle(tools).display !== 'none' && !tools.classList.contains('open');
+  camera.setViewOffset(vw, vh, wide ? 110 : 0, vw > 600 ? -22 : 0, vw, vh); sizeMap();
+}
+if (window.ResizeObserver) new ResizeObserver(resize).observe(stage); else window.addEventListener('resize', resize);
+const sbEl = $('#sb'), sbLab = $('#sb-l'), sbGrid = $('#sb-g'); let sbKey = '', gridKey = 0;
+const UNITS = [0.5, 1, 2, 5, 10, 20, 50, 100], GRID = [1, 2, 5, 10, 20, 50];
+function updateScaleBar(camDist) {
+  const pxPerMm = vh / (2 * Math.tan(FOV * Math.PI / 360) * camDist) * S.kk / 1000;
+  let u = UNITS[0]; for (const c of UNITS) if (c * pxPerMm <= 120) u = c;
+  const w = Math.round(u * pxPerMm), k = u + '|' + w;
+  if (k !== sbKey) { sbKey = k; sbEl.style.width = w + 'px'; sbLab.textContent = u + ' mm'; }
+  /* floor dots at a round number of millimetres, about 0.17 display units apart */
+  let g = GRID[0], best = 1e9; for (const c of GRID) { const d = Math.abs(Math.log(c / 1000 * S.kk / 0.17)); if (d < best) { best = d; g = c; } }
+  const moving = !!(S.lab && S.lab.belt), gk = g * (moving ? -1 : 1);
+  if (gk !== gridKey) { gridKey = gk; sbGrid.textContent = 'floor dots every ' + g + ' mm' + (moving ? ', moving with the belt' : ''); }
+  floorMat.uniforms.uStep.value = g / 1000 * S.kk;
+}
+
+let last = performance.now();
+const TY = SP === 'mice' ? 0.26 : 0.2;
+/* The band of the stage an animal may fill: below the heading where the heading spans the stage (narrow stages), above the controls. */
+const clear = { top: 28, bottom: 1e9, n: 0 }, hudEl = $('#hud'), dockEl = document.querySelector('.dock');
+function measureClear() {
+  const st = stage.getBoundingClientRect(), h = hudEl.getBoundingClientRect(), d = dockEl.getBoundingClientRect();
+  clear.top = vw < 700 ? h.bottom - st.top + 6 : 28; clear.bottom = d.top - st.top - 8;
+}
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.05, Math.max(0, (now - last) / 1000)); last = now;
+  if (!vw || !S.clip) return;
+  const tA = performance.now(), c = S.clip;
+  if (S.playing && !S.scrub) { S.t += dt * S.speed; if (S.t >= c.dur) S.t %= c.dur; }
+  stepBody(dt);
+  computeFrame(S.t * c.fps); toDisplay(); computeNormals();
+  posAttr.needsUpdate = true; nrmAttr.needsUpdate = true;
+  S.cpuMs = (S.cpuMs || 0) * 0.9 + (performance.now() - tA) * 0.1;
+  if (!S.hue.equals(S.hueTo)) { S.hue.lerp(S.hueTo, 1 - Math.exp(-dt * 9)); if (Math.abs(S.hue.r - S.hueTo.r) + Math.abs(S.hue.g - S.hueTo.g) + Math.abs(S.hue.b - S.hueTo.b) < 0.004) S.hue.copy(S.hueTo); hueDirty = true; }
+  if (hueDirty) applyHue();
+  /* the camera follows the animal over the ground; lights, floor and shadow move with it */
+  if (clear.n++ % 20 === 0) measureClear();
+  const tanH = Math.tan(FOV * Math.PI / 360), base = Math.max((camera.aspect < 1 ? 1.1 : 1.42) / (tanH * camera.aspect), 0.86 / tanH);
+  const topU = FR.top * S.kk + 0.04, cph = Math.cos(S.phi), band = Math.max(60, clear.bottom - clear.top);
+  const zNeed = Math.max(1, topU * cph * vh / (2 * tanH * band * base)), fz = 1 - Math.exp(-dt * 2.5);
+  S.zr = S.zr ? S.zr + (zNeed - S.zr) * fz : zNeed;
+  const dist = base * S.zoom * S.zr, upp = 2 * base * S.zr * tanH / (vh * cph);   // display units per pixel of height, before the visitor's own zoom
+  let gy = Math.max(TY, FR.ty * S.kk * 0.8);   // the view also rises when the animal rears
+  const gLo = topU - (vh / 2 - clear.top) * upp, gHi = (clear.bottom - vh / 2) * upp;
+  if (gLo <= gHi) gy = Math.min(gHi, Math.max(gLo, gy)); else gy = (gLo + gHi) / 2;
+  const gx = FR.tx * S.kk, gz = FR.tz * S.kk, f = 1 - Math.exp(-dt * 4.5);
+  S.tx += (gx - S.tx) * f; S.tz += (gz - S.tz) * f; S.ty = S.ty ? S.ty + (gy - S.ty) * fz : gy;
+  if (S.spin) S.theta += dt * 0.07;
+  camera.position.set(S.tx + dist * Math.cos(S.phi) * Math.sin(S.theta), S.ty + dist * Math.sin(S.phi), S.tz + dist * Math.cos(S.phi) * Math.cos(S.theta));
+  camera.lookAt(S.tx, S.ty, S.tz);
+  key.position.set(S.tx + 2.2, 5.2, S.tz + 2.6); key.target.position.set(S.tx, 0, S.tz);
+  rim.position.set(S.tx - 3, 2.2, S.tz - 4); rim.target.position.set(S.tx, 0, S.tz); rim2.position.set(S.tx + 4, 1.2, S.tz - 2.5); rim2.target.position.set(S.tx, 0, S.tz);
+  floor.position.x = shadow.position.x = S.tx; floor.position.z = shadow.position.z = S.tz; floorMat.uniforms.uCenter.value.set(S.tx, S.tz);
+  /* on the treadmill the dots are drawn on the belt: shifted by how far the belt has run since the first frame */
+  const belt = S.lab && S.lab.belt, ub = floorMat.uniforms.uBelt.value;
+  if (belt) { const bf = Math.min(c.n - 1, Math.max(0, S.t * c.fps)), b0 = Math.floor(bf), b1 = Math.min(b0 + 1, c.n - 1), ba = bf - b0; ub.set((belt[b0 * 2] * (1 - ba) + belt[b1 * 2] * ba) * S.kk, (belt[b0 * 2 + 1] * (1 - ba) + belt[b1 * 2 + 1] * ba) * S.kk); }
+  else ub.set(0, 0);
+  updateScaleBar(dist); updateCounter();
+  if (mapDirty) drawMap();
+  renderer.render(scene, camera);
+}
+
+/* ------------------------------------------------------------------ start */
+/* the address names the sequence and the network: #sticks/<window>/<network>; without one, the sequence the data
+   names as this animal's default, else the liveliest held-out window of the first recording in the list (how far the
+   belt ran, or how far the labels moved) */
+function fromHash() {
+  const p = (location.hash || '').replace(/^#/, '').toLowerCase().split('/');
+  const sq = seqs.find(s => s.w.id === p[1]); return sq ? { i: sq.i, net: netBy[p[2]] ? p[2] : null } : null;
+}
+let start = fromHash();
+if (!start) {
+  const live = s => s.w.belt_mm != null ? s.w.belt_mm : (s.w.motion || 0); let best = seqs.find(s => s.w.id === man.default);
+  if (!best) { best = seqs[0]; for (const s of seqs) if (s.si === 0 && s.w.role !== 'train' && (best.w.role === 'train' || live(s) > live(best))) best = s; }
+  start = { i: best.i, net: null };
+}
+window.addEventListener('hashchange', () => {
+  if (spOf(location.hash) !== SP) { switchTo(spOf(location.hash)); return; }
+  const h = fromHash(); if (h && (h.i !== S.seq || (h.net && h.net !== S.net))) select(h.i, h.net, { snap: false });
+});
+resize(); setPlaying(S.playing);
+/* test hook: joints (stage frame, metres) and a few mesh points of a frame, for the comparison with the builder's numbers */
+function probeFrame(f, raw) {
+  const keep = [S.raw, S.msm, S.mesh, S.feet]; S.raw = raw; S.msm = 1; S.mesh = 0; S.feet = false; computeFrame(f); [S.raw, S.msm, S.mesh, S.feet] = keep;
+  const v = []; for (let i = 0; i < NV; i += 97) v.push([(lbs[i * 3] - FR.rx) * FR.s + FR.tx, (lbs[i * 3 + 1] - FR.ry) * FR.s + FR.ty, (lbs[i * 3 + 2] - FR.rz) * FR.s + FR.tz]);
+  return { joints: Array.from(jm), verts: v };
+}
+window.__stage = { S, B, FR, clear, seqs, nets, bodies, model, man, select, setView, setTracked, setRegistered, explore, setPlaying, probeFrame, setMotion, setMesh, setFeet, lbs, jm, frameNow: () => computeFrame(S.t * S.clip.fps), sp: SP };
+await select(start.i, start.net || S.net, { snap: true });
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { mapDirty = true; });
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

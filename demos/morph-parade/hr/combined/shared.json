@@ -1,0 +1,21 @@
+{
+ "pkl_md5": "47b09095e5124c6aa8ab1800312eb286",
+ "n_pc": 25,
+ "pc1_flipped": false,
+ "parts": [
+  "mean_00.txt",
+  "dirs_00.txt",
+  "dirs_01.txt",
+  "dirs_02.txt",
+  "dirs_03.txt",
+  "dirs_04.txt",
+  "faces_00.txt",
+  "skinj_00.txt",
+  "skinw_00.txt"
+ ],
+ "first_built_for": "antscan",
+ "used_by": [
+  "antscan",
+  "tunosemi"
+ ]
+}
