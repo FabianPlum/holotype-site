@@ -230,7 +230,6 @@
     for (const a of D.accuracy) {
       rows.push([a.animal, a.views, a.split, a.epoch, 'all test frames', a.mm.toFixed(2)]);
       for (const p of a.parts) rows.push(['', '', '', '', p.name, p.mm.toFixed(2)]);
-      if (a.apart) rows.push(['', '', '', '', a.apart.name, a.apart.mm.toFixed(2)]);
     }
     table('t-acc', [['Animal'], ['Views'], ['Split'], ['Epoch', 1], ['Frames'], ['Error, mm', 1]], rows);
   })();
